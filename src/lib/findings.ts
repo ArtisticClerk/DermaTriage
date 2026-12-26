@@ -5,6 +5,7 @@
  * not the model, decides what each sign means for the user. Wording describes
  * what is visible and never names a condition.
  */
+import { joinList, translator, type Lang } from "./i18n";
 import type { Concern, MedicalFinding, MedicalSign, TraitKey, Zone, ZoneReading } from "./types";
 import { TRAIT_KEYS, ZONES } from "./types";
 
@@ -90,15 +91,15 @@ export function actionFor(f: MedicalFinding): Action {
   return "advise";
 }
 
-export const whereText = (zones: Zone[]): string => {
-  const names = ZONES.filter((z) => zones.includes(z)).map((z) => ZONE_LABELS[z].toLowerCase());
-  if (names.length < 2) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+export const whereText = (zones: Zone[], lang: Lang = "en"): string => {
+  const names = ZONES.filter((z) => zones.includes(z)).map((z) => translator(lang)(ZONE_LABELS[z]).toLowerCase());
+  return joinList(names, lang);
 };
 
-export function findingText(f: MedicalFinding): string {
-  const where = whereText(f.zones);
-  return where ? `${SIGNS[f.sign].label} (${where})` : SIGNS[f.sign].label;
+export function findingText(f: MedicalFinding, lang: Lang = "en"): string {
+  const where = whereText(f.zones, lang);
+  const label = translator(lang)(SIGNS[f.sign].label);
+  return where ? `${label} (${where})` : label;
 }
 
 const LEVEL = { none: 0, low: 1, moderate: 2, high: 3 } as const;

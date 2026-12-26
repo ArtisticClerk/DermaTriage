@@ -122,6 +122,14 @@ It reads `ANTHROPIC_API_KEY` from `.env.local`, downloads photos to `eval/data`,
 - SCIN photos are close-ups, so the test tells Claude not to reject them for missing views. The three-photo check-in itself is not tested.
 - The photos show medical conditions and some are graphic. SCIN's licence forbids trying to identify anyone in them.
 
+## Languages
+
+English and Arabic, switched from the header and remembered on the device. A first visit follows the browser's language.
+
+- `src/lib/ar.ts` holds all Arabic text, keyed by the English. **It is a draft: have a native speaker and a dermatologist review it.** A test fails if any interface text is missing.
+- Claude writes its photo notes in the language chosen at check-in. If the user switches later, those notes are hidden and the summary is rebuilt from the ratings.
+- The filter that blocks condition names covers both languages (`containsDiagnosis` in `src/lib/vision.ts`).
+
 ## Customising
 
 - **Retailers and affiliate tags:** `src/lib/catalog/<region>.json`. `searchUrl` is the retailer's search template and `affiliateParam` is appended to every link. The search URL patterns were written from each retailer's public site structure and should be clicked through once before launch.
@@ -132,7 +140,7 @@ It reads `ANTHROPIC_API_KEY` from `.env.local`, downloads photos to `eval/data`,
 
 - Payments or subscription gating for the diary and clash checker
 - Accounts or cross-device sync (the diary is per-browser by design)
-- Languages other than English
+- Languages other than English and Arabic
 
 ---
 

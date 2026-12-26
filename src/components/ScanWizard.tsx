@@ -18,6 +18,7 @@ import {
   type SkinType,
 } from "@/lib/types";
 import { Button, CameraIcon, CheckIcon, Option, TrashIcon, WarnNote, cx } from "./ui";
+import { useLang, useT } from "./i18n";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "";
 
@@ -73,6 +74,8 @@ export function ScanWizard({
   onResult: (r: SavedResult) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const [step, setStep] = useState(0);
   const [redFlags, setRedFlags] = useState<RedFlag[]>([]);
   const [noFlags, setNoFlags] = useState(false);
@@ -100,7 +103,7 @@ export function ScanWizard({
     onResult({ date: new Date().toISOString(), intake: intake(), ...r });
   };
 
-  const intakeOnly = () => finish({ vision: null, plan: buildPlan(intake(), null, region) });
+  const intakeOnly = () => finish({ vision: null, plan: buildPlan(intake(), null, region, undefined, lang) });
 
   const next = () => {
     setError(null);
@@ -131,6 +134,7 @@ export function ScanWizard({
         consent: true,
         intake: intake(),
         region,
+        lang,
         images: VIEWS.map((v) => ({ view: v.id, dataUrl: photos[v.id]! })),
       };
       const res = await fetch(`${API_BASE}/api/analyze`, {
@@ -164,6 +168,10 @@ export function ScanWizard({
     }
   };
 
+  // An untranslated server message falls back to a general line in Arabic.
+  const errorText = (m: string) =>
+    lang === "ar" && t(m) === m ? t("Something went wrong. Please try again.") : t(m);
+
   const allPhotos = VIEWS.every((v) => photos[v.id]);
   const canNext = [
     noFlags || redFlags.length > 0,
@@ -177,12 +185,8 @@ export function ScanWizard({
     <div className="space-y-5">
       <div>
         <div className="flex items-center justify-between text-xs font-medium text-ink-soft">
-          <span>
-            Step {step + 1} of {STEP_COUNT}
-          </span>
-          <button type="button" onClick={onCancel} className="min-h-8 px-1 underline-offset-2 hover:underline">
-            Cancel
-          </button>
+          <span>{t("Step {0} of {1}", [step + 1, STEP_COUNT])}</span>
+          <button type="button" onClick={onCancel} className="min-h-8 px-1 underline-offset-2 hover:underline">{t("Cancel")}</button>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden>
           <div
@@ -194,8 +198,8 @@ export function ScanWizard({
 
       {step === 0 && (
         <Question
-          title="First, a safety check"
-          hint="Are you experiencing any of these right now? Select all that apply."
+          title={t("First, a safety check")}
+          hint={t("Are you experiencing any of these right now? Select all that apply.")}
         >
           {RED_FLAGS.map((f) => (
             <Option
@@ -212,7 +216,7 @@ export function ScanWizard({
           ))}
           <Option
             multi
-            title="None of these"
+            title={t("None of these")}
             selected={noFlags}
             onClick={() => {
               setNoFlags((v) => !v);
@@ -220,15 +224,13 @@ export function ScanWizard({
             }}
           />
           {redFlags.length > 0 && (
-            <WarnNote title="These are best seen by a dermatologist">
-              We will pause product suggestions and show you how to get seen. No photos needed.
-            </WarnNote>
+            <WarnNote title={t("These are best seen by a dermatologist")}>{t("We will pause product suggestions and show you how to get seen. No photos needed.")}</WarnNote>
           )}
         </Question>
       )}
 
       {step === 1 && (
-        <Question title="How would you describe your skin?">
+        <Question title={t("How would you describe your skin?")}>
           {SKIN.map((o) => (
             <Option key={o.id} {...o} selected={skinType === o.id} onClick={() => setSkinType(o.id)} />
           ))}
@@ -236,7 +238,7 @@ export function ScanWizard({
       )}
 
       {step === 2 && (
-        <Question title="What would you most like to improve?" hint="Choose up to three.">
+        <Question title={t("What would you most like to improve?")} hint={t("Choose up to three.")}>
           {CONCERN_OPTS.map((o) => (
             <Option
               key={o.id}
@@ -250,7 +252,7 @@ export function ScanWizard({
       )}
 
       {step === 3 && (
-        <Question title="What is the weather like where you live?">
+        <Question title={t("What is the weather like where you live?")}>
           {CLIMATE_OPTS.map((o) => (
             <Option key={o.id} {...o} selected={climate === o.id} onClick={() => setClimate(o.id)} />
           ))}
@@ -259,8 +261,8 @@ export function ScanWizard({
 
       {step === 4 && (
         <Question
-          title="Anything we should work around?"
-          hint="Select all that apply, or continue if none do. These change which ingredients are safe to suggest."
+          title={t("Anything we should work around?")}
+          hint={t("Select all that apply, or continue if none do. These change which ingredients are safe to suggest.")}
         >
           {CONSIDER_OPTS.map((o) => (
             <Option
@@ -276,8 +278,8 @@ export function ScanWizard({
 
       {step === 5 && (
         <Question
-          title="Three photos of your face"
-          hint="Bare skin, no filter, facing a window or bright even light. Hold the phone at arm's length."
+          title={t("Three photos of your face")}
+          hint={t("Bare skin, no filter, facing a window or bright even light. Hold the phone at arm's length.")}
         >
           <div className="grid grid-cols-3 gap-2.5">
             {VIEWS.map((v) => (
@@ -285,7 +287,7 @@ export function ScanWizard({
                 <button
                   type="button"
                   onClick={() => inputs.current[v.id]?.click()}
-                  aria-label={photos[v.id] ? `Retake ${v.title} photo` : `Add ${v.title} photo. ${v.tip}`}
+                  aria-label={`${t(photos[v.id] ? "Retake photo" : "Add photo")}: ${t(v.title)}. ${t(v.tip)}`}
                   className={cx(
                     "relative grid aspect-[3/4] w-full place-items-center overflow-hidden rounded-xl border bg-surface",
                     photos[v.id] ? "border-sage" : "border-dashed border-ink-soft/40 hover:border-sage",
@@ -295,7 +297,7 @@ export function ScanWizard({
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={photos[v.id]} alt="" className="size-full object-cover" />
-                      <span className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-sage">
+                      <span className="absolute top-1.5 end-1.5 grid size-6 place-items-center rounded-full bg-sage">
                         <CheckIcon className="size-3.5 text-white" />
                       </span>
                     </>
@@ -316,7 +318,7 @@ export function ScanWizard({
                     e.target.value = "";
                   }}
                 />
-                <p className="mt-1.5 text-center text-[13px] font-medium text-ink">{v.title}</p>
+                <p className="mt-1.5 text-center text-[13px] font-medium text-ink">{t(v.title)}</p>
               </div>
             ))}
           </div>
@@ -331,14 +333,12 @@ export function ScanWizard({
               }}
               className="flex min-h-10 items-center gap-2 text-sm font-medium text-ink-soft hover:text-ink"
             >
-              <TrashIcon className="size-4" />
-              Delete these photos
-            </button>
+              <TrashIcon className="size-4" />{t("Delete these photos")}</button>
           )}
 
           {retake && (
-            <WarnNote title="Please retake your photos">
-              <ul className="list-disc pl-4">
+            <WarnNote title={t("Please retake your photos")}>
+              <ul className="list-disc ps-4">
                 {retake.map((r) => (
                   <li key={r}>{r}</li>
                 ))}
@@ -353,39 +353,31 @@ export function ScanWizard({
               onChange={(e) => setConsent(e.target.checked)}
               className="mt-0.5 size-5 shrink-0 accent-sage"
             />
-            <span>
-              I agree to send these three photos to Anthropic&apos;s Claude vision service for a one-time
-              assessment of visible skin traits. DermaTriage does not keep them. Anthropic may keep a copy for up to 30
-              days, or longer if the law or its safety rules require it.
-            </span>
+            <span>{t("I agree to send these three photos to Anthropic's Claude vision service for a one-time assessment of visible skin traits. DermaTriage does not keep them. Anthropic may keep a copy for up to 30 days, or longer if the law or its safety rules require it.")}</span>
           </label>
         </Question>
       )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-line bg-surface p-3.5 text-sm text-ink">
-          <p>{error.message}</p>
+          <p>{errorText(error.message)}</p>
           {error.offerIntakeOnly && (
-            <Button variant="ghost" className="mt-1 -ml-3 min-h-10" onClick={intakeOnly}>
-              Continue with my answers only
-            </Button>
+            <Button variant="ghost" className="mt-1 -ms-3 min-h-10" onClick={intakeOnly}>{t("Continue with my answers only")}</Button>
           )}
         </div>
       )}
 
       <div className="flex gap-2.5">
         {step > 0 && (
-          <Button variant="secondary" disabled={busy} onClick={() => setStep((s) => s - 1)}>
-            Back
-          </Button>
+          <Button variant="secondary" disabled={busy} onClick={() => setStep((s) => s - 1)}>{t("Back")}</Button>
         )}
         {step < 5 ? (
           <Button className="flex-1" disabled={!canNext} onClick={next}>
-            {step === 0 && redFlags.length > 0 ? "See what to do next" : "Continue"}
+            {t(step === 0 && redFlags.length > 0 ? "See what to do next" : "Continue")}
           </Button>
         ) : (
           <Button className="flex-1" disabled={!allPhotos || !consent || busy} onClick={analyse}>
-            {busy ? "Reading your photos…" : "Analyse my skin"}
+            {t(busy ? "Reading your photos…" : "Analyse my skin")}
           </Button>
         )}
       </div>
@@ -395,9 +387,7 @@ export function ScanWizard({
           type="button"
           onClick={intakeOnly}
           className="mx-auto block min-h-10 text-sm font-medium text-ink-soft underline underline-offset-4 hover:text-ink"
-        >
-          Skip photos and use my answers only
-        </button>
+        >{t("Skip photos and use my answers only")}</button>
       )}
     </div>
   );

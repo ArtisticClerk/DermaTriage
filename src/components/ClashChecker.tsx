@@ -4,6 +4,7 @@ import { useState } from "react";
 import { INGREDIENT_LABELS, checkClashes, exfoliantOverload } from "@/lib/clashes";
 import { INGREDIENTS, type IngredientId } from "@/lib/types";
 import { Card, CheckIcon, Chip, SectionTitle, WarnNote } from "./ui";
+import { useT } from "./i18n";
 
 const SHORT: Record<IngredientId, string> = {
   ...INGREDIENT_LABELS,
@@ -17,6 +18,7 @@ const SHORT: Record<IngredientId, string> = {
 
 /** Interactive pairwise check of everything the user already owns. */
 export function ClashChecker({ preset = [] }: { preset?: IngredientId[] }) {
+  const t = useT();
   const [selected, setSelected] = useState<IngredientId[]>(preset);
   const findings = checkClashes(selected);
   const problems = findings.filter((f) => f.severity !== "fine");
@@ -24,10 +26,8 @@ export function ClashChecker({ preset = [] }: { preset?: IngredientId[] }) {
 
   return (
     <Card>
-      <SectionTitle>Ingredient clash checker</SectionTitle>
-      <p className="mb-3 text-sm leading-relaxed text-ink-soft">
-        Tap everything in the products you already use. We will flag pairs that should not share a routine.
-      </p>
+      <SectionTitle>{t("Ingredient clash checker")}</SectionTitle>
+      <p className="mb-3 text-sm leading-relaxed text-ink-soft">{t("Tap everything in the products you already use. We will flag pairs that should not share a routine.")}</p>
       <div className="flex flex-wrap gap-2">
         {INGREDIENTS.map((id) => (
           <Chip
@@ -37,40 +37,35 @@ export function ClashChecker({ preset = [] }: { preset?: IngredientId[] }) {
               setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
             }
           >
-            {SHORT[id]}
+            {t(SHORT[id])}
           </Chip>
         ))}
       </div>
 
       <div className="mt-4 space-y-2.5" aria-live="polite">
         {selected.length < 2 ? (
-          <p className="text-sm text-ink-soft">Select two or more ingredients to check them.</p>
+          <p className="text-sm text-ink-soft">{t("Select two or more ingredients to check them.")}</p>
         ) : (
           <>
             {exfoliantOverload(selected) && (
-              <WarnNote title="Too many exfoliating products">
-                Three or more exfoliating or drying products is more than most skin tolerates. Keep one or
-                two, and no more than three treatment nights a week.
-              </WarnNote>
+              <WarnNote title={t("Too many exfoliating products")}>{t("Three or more exfoliating or drying products is more than most skin tolerates. Keep one or two, and no more than three treatment nights a week.")}</WarnNote>
             )}
             {problems.map((f) => (
-              <WarnNote key={f.title} title={f.severity === "avoid" ? `Avoid: ${f.title}` : `Take care: ${f.title}`}>
-                {f.advice}
+              <WarnNote key={f.title} title={t(f.severity === "avoid" ? "Avoid: {0}" : "Take care: {0}", [t(f.title)])}>
+                {t(f.advice)}
               </WarnNote>
             ))}
             {fine.map((f) => (
               <p key={f.title} className="flex gap-2.5 rounded-xl bg-sage-soft p-3 text-sm leading-relaxed text-ink">
                 <CheckIcon className="mt-0.5 size-4 shrink-0 text-sage" />
                 <span>
-                  <span className="font-semibold">{f.title}:</span> {f.advice}
+                  <span className="font-semibold">{t(f.title)}:</span> {t(f.advice)}
                 </span>
               </p>
             ))}
             {findings.length === 0 && !exfoliantOverload(selected) && (
               <p className="flex gap-2.5 rounded-xl bg-sage-soft p-3 text-sm text-ink">
-                <CheckIcon className="mt-0.5 size-4 shrink-0 text-sage" />
-                No known clashes between these.
-              </p>
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-sage" />{t("No known clashes between these.")}</p>
             )}
           </>
         )}

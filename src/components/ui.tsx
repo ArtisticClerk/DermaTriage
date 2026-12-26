@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useT } from "./i18n";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 export { cx };
@@ -102,6 +103,7 @@ export function Option({
   multi?: boolean;
   tone?: "sage" | "warn";
 }) {
+  const t = useT();
   const on = tone === "warn" ? "border-warn bg-warn-soft" : "border-sage bg-sage-soft";
   const dot = tone === "warn" ? "border-warn bg-warn" : "border-sage bg-sage";
   return (
@@ -111,7 +113,7 @@ export function Option({
       aria-checked={selected}
       onClick={onClick}
       className={cx(
-        "flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-colors",
+        "flex w-full items-center gap-3 rounded-xl border p-3.5 text-start transition-colors",
         selected ? on : "border-line bg-surface hover:border-sage",
       )}
     >
@@ -125,8 +127,8 @@ export function Option({
         {selected && <CheckIcon className="size-3.5 text-white" />}
       </span>
       <span>
-        <span className="block text-[15px] font-medium text-ink">{title}</span>
-        {detail && <span className="block text-[13px] text-ink-soft">{detail}</span>}
+        <span className="block text-[15px] font-medium text-ink">{t(title)}</span>
+        {detail && <span className="block text-[13px] text-ink-soft">{t(detail)}</span>}
       </span>
     </button>
   );
@@ -174,7 +176,7 @@ export const MoonIcon = (p: IconProps) => (
   <svg {...base} {...p}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" /></svg>
 );
 export const ArrowIcon = (p: IconProps) => (
-  <svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+  <svg {...base} {...p} className={cx("rtl:-scale-x-100", p.className)}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 );
 export const LockIcon = (p: IconProps) => (
   <svg {...base} {...p}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>

@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { buildPlan, concernIndex } from "@/lib/rulesEngine";
 import { EMPTY_STORE, clearStore, loadStore, saveStore, type SavedResult, type Store } from "@/lib/storage";
 import type { DiaryEntry, Region } from "@/lib/types";
+import { translator, type Lang } from "@/lib/i18n";
 import { Diary } from "./Diary";
 import { DermModal } from "./DermModal";
 import { Home } from "./Home";
+import { LangContext } from "./i18n";
 import { Results } from "./Results";
 import { ScanWizard } from "./ScanWizard";
 import { ChartIcon, HomeIcon, LeafIcon, ScanIcon, cx } from "./ui";
@@ -28,8 +30,10 @@ export function App() {
 
   useEffect(() => {
     // localStorage is only available after mount.
+    const saved = loadStore();
+    // First visit: follow the browser. After that, the saved choice wins.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStore(loadStore());
+    setStore({ ...saved, lang: saved.lang ?? (navigator.language.startsWith("ar") ? "ar" : "en") });
     setReady(true);
   }, []);
 
@@ -58,6 +62,7 @@ export function App() {
         summary: result.plan.triage.escalate
           ? "Advised to see a dermatologist. Product suggestions paused."
           : (result.vision?.observational_summary ?? "Check-in from answers only."),
+        lang: result.vision?.lang,
         escalated: result.plan.triage.escalate,
         note: "",
       };
@@ -67,37 +72,54 @@ export function App() {
     [update, go],
   );
 
-  const setRegion = useCallback(
-    (region: Region) =>
+  /** The engine is deterministic, so a new region or language is a local recompute. */
+  const change = useCallback(
+    (next: { region?: Region; lang?: Lang }) =>
       update((s) => {
+        const region = next.region ?? s.region;
+        const lang = next.lang ?? s.lang ?? "en";
         const r = s.lastResult;
-        // The engine is deterministic, so a region change is a local recompute.
-        const lastResult = r
-          ? {
-              ...r,
-              plan: buildPlan(r.intake, r.vision?.visible_traits ?? null, region, r.vision ?? undefined),
-            }
-          : null;
-        return { ...s, region, lastResult };
+        const lastResult = r && {
+          ...r,
+          plan: buildPlan(r.intake, r.vision?.visible_traits ?? null, region, r.vision ?? undefined, lang),
+        };
+        return { ...s, region, lang, lastResult };
       }),
     [update],
   );
+  const setRegion = useCallback((region: Region) => change({ region }), [change]);
 
   const deleteAll = useCallback(() => {
     clearStore();
-    setStore(EMPTY_STORE);
+    update((s) => ({ ...EMPTY_STORE, lang: s.lang }));
     go("home");
-  }, [go]);
+  }, [go, update]);
+
+  const lang: Lang = store.lang ?? "en";
+  const t = translator(lang);
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+  }, [lang, dir]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper sm:border-x sm:border-line">
+    <LangContext value={lang}>
+    <div lang={lang} dir={dir} className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper sm:border-x sm:border-line">
       <header className="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-2">
         <button type="button" onClick={() => go("home")} className="display text-[22px] font-medium text-ink">
-          Derma<span className="text-sage">Triage</span>
+          <span dir="ltr">
+            Derma<span className="text-sage">Triage</span>
+          </span>
         </button>
-        <span className="rounded-full border border-line px-2.5 py-1 text-[11px] font-medium tracking-wide text-ink-soft uppercase">
-          Cosmetic guidance
-        </span>
+        <button
+          type="button"
+          lang={lang === "ar" ? "en" : "ar"}
+          onClick={() => change({ lang: lang === "ar" ? "en" : "ar" })}
+          className="min-h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-sage hover:border-sage"
+        >
+          {lang === "ar" ? "English" : "العربية"}
+        </button>
       </header>
 
       <main className="flex-1 px-5 pt-2 pb-28" aria-busy={!ready}>
@@ -127,7 +149,7 @@ export function App() {
       </main>
 
       <nav
-        aria-label="Sections"
+        aria-label={t("Sections")}
         className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-md border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:border-x"
       >
         <ul className="grid grid-cols-4">
@@ -143,7 +165,7 @@ export function App() {
                 )}
               >
                 <Icon className="size-6" />
-                {label}
+                {t(label)}
               </button>
             </li>
           ))}
@@ -158,5 +180,6 @@ export function App() {
         />
       )}
     </div>
+    </LangContext>
   );
 }

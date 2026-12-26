@@ -6,13 +6,16 @@ import { TRAIT_LABELS, levelValue } from "@/lib/rulesEngine";
 import type { SavedResult } from "@/lib/storage";
 import { TRAIT_KEYS, type Region, type RoutineStep, type VisibleTraits } from "@/lib/types";
 import type { Tab } from "./App";
+import { dateLocale, joinList, type Lang } from "@/lib/i18n";
+import { summaryFromTraits } from "@/lib/vision";
 import { ClashChecker } from "./ClashChecker";
 import { FaceMap } from "./FaceMap";
 import { RegionSelect } from "./Home";
 import { ArrowIcon, Button, Card, CheckIcon, MoonIcon, SectionTitle, SunIcon, WarnNote, cx } from "./ui";
+import { useLang, useT } from "./i18n";
 
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const fmtDate = (iso: string, lang: Lang) =>
+  new Date(iso).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "short", year: "numeric" });
 
 export function Results({
   result,
@@ -27,17 +30,16 @@ export function Results({
   go: (t: Tab) => void;
   openDerm: () => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const [slot, setSlot] = useState<"am" | "pm">("am");
 
   if (!result) {
     return (
       <div className="pt-10 text-center">
-        <h1 className="text-[26px] font-medium text-ink">No routine yet</h1>
-        <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-soft">
-          Complete a check-in and your routine, clash checks and product guide will appear here.
-        </p>
-        <Button className="mt-6" onClick={() => go("scan")}>
-          Start your check-in <ArrowIcon className="size-5" />
+        <h1 className="text-[26px] font-medium text-ink">{t("No routine yet")}</h1>
+        <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-soft">{t("Complete a check-in and your routine, clash checks and product guide will appear here.")}</p>
+        <Button className="mt-6" onClick={() => go("scan")}>{t("Start your check-in")}{" "}<ArrowIcon className="size-5" />
         </Button>
       </div>
     );
@@ -46,17 +48,18 @@ export function Results({
   const { plan, vision } = result;
   const { triage } = plan;
   const zones = vision?.zones ?? [];
+  const sameLang = (vision?.lang ?? "en") === lang;
   const photoCard = vision?.visible_traits && (
     <Card>
-      <SectionTitle hint={triage.escalate ? "From your photos" : "Stage 2"}>Your face, area by area</SectionTitle>
+      <SectionTitle hint={t(triage.escalate ? "From your photos" : "Stage 2")}>{t("Your face, area by area")}</SectionTitle>
       {!triage.escalate && (
-        <p className="mb-4 text-[15px] leading-relaxed text-ink">{vision.observational_summary}</p>
+        <p className="mb-4 text-[15px] leading-relaxed text-ink">{sameLang ? vision.observational_summary : summaryFromTraits(vision.visible_traits, lang)}</p>
       )}
       {zones.length > 0 && (
         <>
-          <p className="mb-2 text-sm text-ink-soft">Tap an area to see what the photos show there.</p>
-          <FaceMap key={result.date} zones={zones} findings={vision.medical_findings ?? []} />
-          <p className="mt-5 mb-3 text-sm font-semibold text-ink">Whole face</p>
+          <p className="mb-2 text-sm text-ink-soft">{t("Tap an area to see what the photos show there.")}</p>
+          <FaceMap key={result.date} zones={zones} findings={vision.medical_findings ?? []} showNotes={sameLang} />
+          <p className="mt-5 mb-3 text-sm font-semibold text-ink">{t("Whole face")}</p>
         </>
       )}
       <TraitMeter traits={vision.visible_traits} />
@@ -67,46 +70,44 @@ export function Results({
     <div className="space-y-5">
       <div>
         <p className="text-xs font-medium text-ink-soft">
-          {fmtDate(result.date)} · {plan.mode === "photo+intake" ? "Photos and answers" : "Answers only"}
-          {result.mock && " · Demo data"}
+          {fmtDate(result.date, lang)} · {t(plan.mode === "photo+intake" ? "Photos and answers" : "Answers only")}
+          {result.mock && ` · ${t("Demo data")}`}
         </p>
         <h1 className="mt-1 text-[28px] leading-tight font-medium text-ink">
-          {triage.escalate ? "Please see a dermatologist" : "Your skin today"}
+          {t(triage.escalate ? "Please see a dermatologist" : "Your skin today")}
         </h1>
       </div>
 
       {result.mock && (
-        <p className="rounded-xl border border-dashed border-line p-3 text-xs text-ink-soft">
-          Demo mode is on: these trait ratings are sample values, not a reading of your photos.
-        </p>
+        <p className="rounded-xl border border-dashed border-line p-3 text-xs text-ink-soft">{t("Demo mode is on: these trait ratings are sample values, not a reading of your photos.")}</p>
       )}
 
       {triage.escalate ? (
         <>
           <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-soft p-4">
-            <p className="text-[15px] font-semibold text-warn">Product suggestions are paused</p>
+            <p className="text-[15px] font-semibold text-warn">{t("Product suggestions are paused")}</p>
             <p className="mt-1.5 text-sm leading-relaxed text-ink">
-              {triage.urgent
-                ? "This should be checked by a doctor promptly. Please book an appointment this week."
-                : "This is best assessed in person. A dermatologist can tell you what is going on and treat it properly. It may turn out to be minor."}
+              {t(
+                triage.urgent
+                  ? "This should be checked by a doctor promptly. Please book an appointment this week."
+                  : "This is best assessed in person. A dermatologist can tell you what is going on and treat it properly. It may turn out to be minor.",
+              )}
             </p>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink">
+            <ul className="mt-3 list-disc space-y-1 ps-5 text-sm text-ink">
               {triage.reasons.map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>
-            <Button variant="warn" className="mt-4 w-full" onClick={openDerm}>
-              Find a dermatologist
-            </Button>
+            <Button variant="warn" className="mt-4 w-full" onClick={openDerm}>{t("Find a dermatologist")}</Button>
           </div>
           {photoCard}
           <Card>
-            <SectionTitle>Until you are seen</SectionTitle>
-            <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink">
-              <li>Keep to a gentle cleanser, a plain moisturiser and sunscreen.</li>
-              <li>Pause acids, retinoids, scrubs and any new products.</li>
-              <li>Avoid picking or squeezing.</li>
-              <li>Take dated photos of the area to show your doctor.</li>
+            <SectionTitle>{t("Until you are seen")}</SectionTitle>
+            <ul className="list-disc space-y-1.5 ps-5 text-sm leading-relaxed text-ink">
+              <li>{t("Keep to a gentle cleanser, a plain moisturiser and sunscreen.")}</li>
+              <li>{t("Pause acids, retinoids, scrubs and any new products.")}</li>
+              <li>{t("Avoid picking or squeezing.")}</li>
+              <li>{t("Take dated photos of the area to show your doctor.")}</li>
             </ul>
           </Card>
         </>
@@ -114,15 +115,12 @@ export function Results({
         <>
           {(vision?.medical_findings || triage.softNotes.length > 0) && (
             <Card className="space-y-3">
-              <SectionTitle hint="Stage 1">Medical check</SectionTitle>
+              <SectionTitle hint={t("Stage 1")}>{t("Medical check")}</SectionTitle>
               {triage.softNotes.length > 0 ? (
                 triage.softNotes.map((n) => <WarnNote key={n}>{n}</WarnNote>)
               ) : (
                 <p className="flex gap-2.5 text-sm leading-relaxed text-ink">
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-sage" />
-                  We did not spot warning signs in your photos. Photos can miss things, so see a doctor about
-                  anything painful, spreading, changing or not healing.
-                </p>
+                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-sage" />{t("We did not spot warning signs in your photos. Photos can miss things, so see a doctor about anything painful, spreading, changing or not healing.")}</p>
               )}
             </Card>
           )}
@@ -131,14 +129,14 @@ export function Results({
 
           {plan.focus.length > 0 && (
             <Card>
-              <SectionTitle>Focus areas</SectionTitle>
+              <SectionTitle>{t("Focus areas")}</SectionTitle>
               <ul className="space-y-2.5">
                 {plan.focus.map((f, i) => (
                   <li key={f.concern} className="flex items-baseline gap-3">
                     <span className="display text-xl text-sage">{i + 1}</span>
                     <div>
                       <p className="text-[15px] font-semibold text-ink">{f.label}</p>
-                      <p className="text-[13px] text-ink-soft">Based on {f.sources.join(" and ")}</p>
+                      <p className="text-[13px] text-ink-soft">{t("Based on {0}", [joinList(f.sources, lang)])}</p>
                     </div>
                   </li>
                 ))}
@@ -148,20 +146,20 @@ export function Results({
 
           {plan.actives.length > 0 && (
             <Card>
-              <SectionTitle>Ingredients to look for</SectionTitle>
+              <SectionTitle>{t("Ingredients to look for")}</SectionTitle>
               <ul className="divide-y divide-line">
                 {plan.actives.map((a) => (
                   <li key={a.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="text-[15px] font-semibold text-ink">{a.name}</p>
                       <span className="shrink-0 rounded-full bg-sage-soft px-2 py-0.5 text-[11px] font-semibold text-sage-deep uppercase">
-                        {a.supportive ? "Support" : a.slot}
+                        {t(a.supportive ? "Support" : a.slot === "am" ? "AM" : "PM")}
                       </span>
                     </div>
                     <p className="text-[13px] text-ink-soft">{a.strength}</p>
                     <p className="mt-1 text-sm leading-relaxed text-ink">{a.why}</p>
                     {a.where && (
-                      <p className="mt-1 text-[13px] text-ink-soft">Focus on your {a.where}. Keep it away from your eyes.</p>
+                      <p className="mt-1 text-[13px] text-ink-soft">{t("Focus on your {0}. Keep it away from your eyes.", [a.where])}</p>
                     )}
                   </li>
                 ))}
@@ -175,7 +173,7 @@ export function Results({
 
           {plan.routine && (
             <Card>
-              <SectionTitle>Your routine</SectionTitle>
+              <SectionTitle>{t("Your routine")}</SectionTitle>
               <div role="tablist" className="mb-4 grid grid-cols-2 rounded-full bg-paper p-1">
                 {(["am", "pm"] as const).map((s) => (
                   <button
@@ -190,7 +188,7 @@ export function Results({
                     )}
                   >
                     {s === "am" ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
-                    {s === "am" ? "Morning" : "Evening"}
+                    {t(s === "am" ? "Morning" : "Evening")}
                   </button>
                 ))}
               </div>
@@ -202,7 +200,7 @@ export function Results({
 
               {plan.routine.week.some((n) => n.kind !== "recovery") && (
                 <div className="mt-5 border-t border-line pt-4">
-                  <p className="mb-2 text-sm font-semibold text-ink">Evening treatment by night</p>
+                  <p className="mb-2 text-sm font-semibold text-ink">{t("Evening treatment by night")}</p>
                   <ul className="grid grid-cols-7 gap-1 text-center">
                     {plan.routine.week.map((n) => (
                       <li key={n.day} title={n.focus}>
@@ -213,15 +211,12 @@ export function Results({
                             n.kind === "recovery" ? "bg-paper text-ink-soft" : "bg-sage text-white",
                           )}
                         >
-                          {n.kind === "recovery" ? "Rest" : shortName(n.focus)}
+                          {t(NIGHT_LABEL[n.ingredient ?? ""] ?? "Rest")}
                         </span>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                    Rest nights are cleanse and moisturise only. They are what make the treatment nights
-                    tolerable.
-                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-soft">{t("Rest nights are cleanse and moisturise only. They are what make the treatment nights tolerable.")}</p>
                 </div>
               )}
             </Card>
@@ -229,13 +224,11 @@ export function Results({
 
           {plan.clashNotes.length > 0 && (
             <Card>
-              <SectionTitle>How this routine avoids clashes</SectionTitle>
+              <SectionTitle>{t("How this routine avoids clashes")}</SectionTitle>
               <ul className="space-y-2.5">
                 {plan.clashNotes.map((c) => (
                   <li key={c.title} className="text-sm leading-relaxed text-ink">
-                    <span className="font-semibold">
-                      {INGREDIENT_LABELS[c.a].split(" (")[0]} and {INGREDIENT_LABELS[c.b].split(" (")[0]}:
-                    </span>{" "}
+                    <span className="font-semibold">{t("{0} and {1}:", [t(INGREDIENT_LABELS[c.a]).split(" (")[0], t(INGREDIENT_LABELS[c.b]).split(" (")[0]])}</span>{" "}
                     {c.advice}
                   </li>
                 ))}
@@ -247,19 +240,19 @@ export function Results({
 
           {plan.products.length > 0 && (
             <Card className="space-y-4">
-              <SectionTitle hint="Brand-neutral">What to shop for</SectionTitle>
+              <SectionTitle hint={t("Brand-neutral")}>{t("What to shop for")}</SectionTitle>
               <RegionSelect region={region} setRegion={setRegion} />
               <ul className="space-y-3">
                 {plan.products.map((p) => (
                   <li key={p.key} className="rounded-xl border border-line p-3.5">
                     <p className="text-[15px] font-semibold text-ink">{p.title}</p>
                     <p className="mt-1 text-sm leading-relaxed text-ink">
-                      <span className="text-ink-soft">Look for: </span>
+                      <span className="text-ink-soft">{t("Look for:")}</span>{" "}
                       {p.lookFor}
                     </p>
                     {p.skip && (
                       <p className="text-sm leading-relaxed text-ink">
-                        <span className="text-ink-soft">Skip: </span>
+                        <span className="text-ink-soft">{t("Skip:")}</span>{" "}
                         {p.skip}
                       </p>
                     )}
@@ -269,51 +262,39 @@ export function Results({
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                       className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-sage hover:text-sage-deep"
-                    >
-                      Search {p.retailer} <ArrowIcon className="size-4" />
+                    >{t("Search {0}", [p.retailer])}{" "}<ArrowIcon className="size-4" />
                     </a>
                   </li>
                 ))}
               </ul>
-              <p className="text-xs leading-relaxed text-ink-soft">
-                Links open a shop search, not a specific product. Suggestions are chosen by formulation and are
-                never influenced by commission.
-              </p>
+              <p className="text-xs leading-relaxed text-ink-soft">{t("Links open a shop search, not a specific product. Suggestions are chosen by formulation and are never influenced by commission.")}</p>
             </Card>
           )}
 
           <Card>
-            <SectionTitle>Want a professional opinion?</SectionTitle>
-            <p className="text-sm leading-relaxed text-ink-soft">
-              If something is painful, spreading or not improving after 8 to 12 weeks, a dermatologist is the
-              right next step.
-            </p>
-            <Button variant="secondary" className="mt-3 w-full" onClick={openDerm}>
-              Find a dermatologist
-            </Button>
+            <SectionTitle>{t("Want a professional opinion?")}</SectionTitle>
+            <p className="text-sm leading-relaxed text-ink-soft">{t("If something is painful, spreading or not improving after 8 to 12 weeks, a dermatologist is the right next step.")}</p>
+            <Button variant="secondary" className="mt-3 w-full" onClick={openDerm}>{t("Find a dermatologist")}</Button>
           </Card>
         </>
       )}
 
       <div className="flex gap-2.5">
-        <Button variant="secondary" className="flex-1" onClick={() => go("diary")}>
-          Open diary
-        </Button>
-        <Button variant="ghost" className="flex-1" onClick={() => go("scan")}>
-          New check-in
-        </Button>
+        <Button variant="secondary" className="flex-1" onClick={() => go("diary")}>{t("Open diary")}</Button>
+        <Button variant="ghost" className="flex-1" onClick={() => go("scan")}>{t("New check-in")}</Button>
       </div>
 
-      <p className="text-xs leading-relaxed text-ink-soft">
-        These are cosmetic observations, not a diagnosis. Patch-test new products and stop if skin stings,
-        swells or peels.
-      </p>
+      <p className="text-xs leading-relaxed text-ink-soft">{t("These are cosmetic observations, not a diagnosis. Patch-test new products and stop if skin stings, swells or peels.")}</p>
     </div>
   );
 }
 
-const shortName = (s: string) =>
-  s.startsWith("Retinoid") ? "Retin." : s.startsWith("Salicylic") ? "BHA" : s.includes("AHA") ? "AHA" : "Azelaic";
+const NIGHT_LABEL: Record<string, string> = {
+  retinoid: "Retin.",
+  salicylic_acid: "BHA",
+  aha: "AHA",
+  azelaic_acid: "Azelaic",
+};
 
 function Step({ step }: { step: RoutineStep }) {
   return (
@@ -324,7 +305,7 @@ function Step({ step }: { step: RoutineStep }) {
       <div>
         <p className="text-[15px] font-semibold text-ink">
           {step.label}
-          {step.cadence && <span className="ml-2 text-xs font-medium text-ink-soft">{step.cadence}</span>}
+          {step.cadence && <span className="ms-2 text-xs font-medium text-ink-soft">{step.cadence}</span>}
         </p>
         <p className="text-sm leading-relaxed text-ink-soft">{step.detail}</p>
       </div>
@@ -333,19 +314,20 @@ function Step({ step }: { step: RoutineStep }) {
 }
 
 export function TraitMeter({ traits }: { traits: VisibleTraits }) {
+  const t = useT();
   return (
     <ul className="space-y-2.5">
       {TRAIT_KEYS.map((k) => {
         const v = levelValue(traits[k]);
         return (
           <li key={k} className="grid grid-cols-[7.5rem_1fr_4.5rem] items-center gap-3 text-sm">
-            <span className="text-ink">{TRAIT_LABELS[k]}</span>
+            <span className="text-ink">{t(TRAIT_LABELS[k])}</span>
             <span className="grid grid-cols-3 gap-1" aria-hidden>
               {[1, 2, 3].map((i) => (
                 <span key={i} className={cx("h-2 rounded-full", i <= v ? "bg-sage" : "bg-line")} />
               ))}
             </span>
-            <span className="text-right text-[13px] text-ink-soft capitalize">{traits[k]}</span>
+            <span className="text-end text-[13px] text-ink-soft capitalize">{t(traits[k])}</span>
           </li>
         );
       })}

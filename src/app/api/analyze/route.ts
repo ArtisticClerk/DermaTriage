@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       return fail(400, "bad_json", "The request was not valid JSON.");
     }
 
-    const { intake, region, images } = parseAnalyzeRequest(body);
+    const { intake, region, lang, images } = parseAnalyzeRequest(body);
 
     let vision: VisionResult;
     let mock = false;
@@ -106,10 +106,10 @@ export async function POST(request: Request) {
       const { raw } = await askClaude(
         apiKey,
         images.map((i) => ({ ...i, label: i.view === "front" ? "front" : `${i.view} profile` })),
-        intakeForPrompt(intake),
+        intakeForPrompt(intake, lang),
       );
       try {
-        vision = sanitizeVision(raw);
+        vision = sanitizeVision(raw, lang);
       } catch {
         return fail(502, "bad_upstream_output", "The analysis came back in an unexpected format. Please try again.");
       }
@@ -117,9 +117,9 @@ export async function POST(request: Request) {
 
     const plan =
       vision.image_quality.usable && vision.visible_traits
-        ? buildPlan(intake, vision.visible_traits, region, vision)
+        ? buildPlan(intake, vision.visible_traits, region, vision, lang)
         : intake.redFlags.length > 0
-          ? buildPlan(intake, null, region) // red flags escalate even without usable photos
+          ? buildPlan(intake, null, region, undefined, lang) // red flags escalate even without usable photos
           : null;
 
     const payload: AnalyzeResponse = { vision, plan, ...(mock ? { mock: true } : {}) };

@@ -5,6 +5,7 @@ import { SIGNS, ZONE_LABELS, zoneScore, zoneTraits } from "@/lib/findings";
 import { TRAIT_LABELS } from "@/lib/rulesEngine";
 import type { MedicalFinding, Zone, ZoneReading } from "@/lib/types";
 import { cx } from "./ui";
+import { useT } from "./i18n";
 
 /** Drawn like a mirror: the person's left is on the left of the picture. */
 const SHAPES: Record<Zone, string> = {
@@ -21,7 +22,17 @@ const SHAPES: Record<Zone, string> = {
 const FILL = ["#ffffff", "#dbe7df", "#9dbba8", "#5d8069"];
 const LEVEL_TEXT = ["Clear", "Slight", "Moderate", "Strong"];
 
-export function FaceMap({ zones, findings }: { zones: ZoneReading[]; findings: MedicalFinding[] }) {
+export function FaceMap({
+  zones,
+  findings,
+  showNotes,
+}: {
+  zones: ZoneReading[];
+  findings: MedicalFinding[];
+  /** False when the notes were written in the other language. */
+  showNotes: boolean;
+}) {
+  const t = useT();
   const flagged = new Set(findings.flatMap((f) => f.zones));
   const first =
     zones.find((z) => flagged.has(z.zone))?.zone ??
@@ -33,7 +44,7 @@ export function FaceMap({ zones, findings }: { zones: ZoneReading[]; findings: M
 
   return (
     <div>
-      <svg viewBox="30 10 180 232" className="mx-auto block h-72 max-w-full" aria-hidden>
+      <svg viewBox="30 10 180 232" className="mx-auto block h-72 max-w-full" style={{ direction: "ltr" }} aria-hidden>
         <path
           d="M50 100 C48 48 82 16 120 16 C158 16 192 48 190 100 C192 160 164 236 120 236 C76 236 48 160 50 100 Z"
           fill="#f8f9fa"
@@ -56,26 +67,24 @@ export function FaceMap({ zones, findings }: { zones: ZoneReading[]; findings: M
           <path d="M72 104 Q84 96 96 104 M144 104 Q156 96 168 104 M107 190 Q120 197 133 190" />
         </g>
         <g fontSize="9" fill="#5b6878" pointerEvents="none">
-          <text x="32" y="236">Your left</text>
-          <text x="208" y="236" textAnchor="end">Your right</text>
+          <text x="32" y="236">{t("Your left")}</text>
+          <text x="208" y="236" textAnchor="end">{t("Your right")}</text>
         </g>
       </svg>
-      <ul className="mt-2 mb-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink-soft" aria-label="Colour key">
-        {LEVEL_TEXT.map((t, i) => (
-          <li key={t} className="flex items-center gap-1.5">
+      <ul className="mt-2 mb-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink-soft" aria-label={t("Colour key")}>
+        {LEVEL_TEXT.map((level, i) => (
+          <li key={level} className="flex items-center gap-1.5">
             <span className="size-3 rounded-full border border-ink-soft/40" style={{ background: FILL[i] }} />
-            {t}
+            {t(level)}
           </li>
         ))}
         {flagged.size > 0 && (
           <li className="flex items-center gap-1.5">
-            <span className="size-3 rounded-full border-2 border-warn" />
-            Medical check
-          </li>
+            <span className="size-3 rounded-full border-2 border-warn" />{t("Medical check")}</li>
         )}
       </ul>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Choose an area">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("Choose an area")}>
         {zones.map((z) => (
           <button
             key={z.zone}
@@ -89,36 +98,34 @@ export function FaceMap({ zones, findings }: { zones: ZoneReading[]; findings: M
                 : "border-line bg-surface text-ink hover:border-sage",
             )}
           >
-            {ZONE_LABELS[z.zone]}
+            {t(ZONE_LABELS[z.zone])}
           </button>
         ))}
       </div>
 
       <div className="mt-4 rounded-xl bg-paper p-4" aria-live="polite">
-        <p className="text-[15px] font-semibold text-ink">{ZONE_LABELS[current.zone]}</p>
+        <p className="text-[15px] font-semibold text-ink">{t(ZONE_LABELS[current.zone])}</p>
         {findings
           .filter((f) => f.zones.includes(current.zone))
           .map((f) => (
-            <p key={f.sign} className="mt-1 text-sm font-semibold text-warn">
-              Worth a doctor&apos;s look: {SIGNS[f.sign].label.toLowerCase()}
-            </p>
+            <p key={f.sign} className="mt-1 text-sm font-semibold text-warn">{t("Worth a doctor's look: {0}", [t(SIGNS[f.sign].label).toLowerCase()])}</p>
           ))}
         {!current.assessed ? (
-          <p className="mt-1 text-sm text-ink-soft">This area was not clear enough in your photos to assess.</p>
+          <p className="mt-1 text-sm text-ink-soft">{t("This area was not clear enough in your photos to assess.")}</p>
         ) : (
           <>
-            {current.note && <p className="mt-1 text-sm leading-relaxed text-ink">{current.note}</p>}
+            {showNotes && current.note && <p className="mt-1 text-sm leading-relaxed text-ink">{current.note}</p>}
             {traits.length ? (
               <ul className="mt-2 space-y-1 text-sm">
-                {traits.map((t) => (
-                  <li key={t} className="flex justify-between gap-3">
-                    <span className="text-ink">{TRAIT_LABELS[t]}</span>
-                    <span className="text-ink-soft capitalize">{current.traits[t]}</span>
+                {traits.map((k) => (
+                  <li key={k} className="flex justify-between gap-3">
+                    <span className="text-ink">{t(TRAIT_LABELS[k])}</span>
+                    <span className="text-ink-soft capitalize">{t(current.traits[k])}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-1 text-sm text-ink-soft">Nothing stood out here.</p>
+              <p className="mt-1 text-sm text-ink-soft">{t("Nothing stood out here.")}</p>
             )}
           </>
         )}

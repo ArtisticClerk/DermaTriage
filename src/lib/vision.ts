@@ -4,6 +4,7 @@
  * Node-specific APIs so it can be unit-tested and reused in a Worker.
  */
 import { SIGNS } from "./findings";
+import { LANGS, translator, type Lang } from "./i18n";
 import {
   CLIMATES,
   CONCERNS,
@@ -126,8 +127,15 @@ export const OUTPUT_SCHEMA = {
   },
 } as const;
 
-export function intakeForPrompt(intake: Intake): string {
+const ARABIC_NOTE = [
+  "LANGUAGE: write every free-text value (issues, note, escalation_reason, observational_summary) in simple Modern Standard Arabic that any adult can follow.",
+  'Begin observational_summary with "علامات تتوافق مع" instead of the English phrase. Keep all keys and fixed option values in English.',
+  "Every hard rule applies equally in Arabic: never name a condition in Arabic, English or transliteration.",
+].join("\n");
+
+export function intakeForPrompt(intake: Intake, lang: Lang = "en"): string {
   return [
+    ...(lang === "ar" ? [ARABIC_NOTE] : []),
     "Intake (context only; rate traits from the photos, not from these answers):",
     `- Skin type: ${intake.skinType}`,
     `- Main concerns: ${intake.concerns.join(", ") || "none given"}`,
@@ -230,6 +238,7 @@ export function parseIntake(raw: unknown): Intake {
 export function parseAnalyzeRequest(raw: unknown): {
   intake: Intake;
   region: AnalyzeRequest["region"];
+  lang: Lang;
   images: ParsedImage[];
 } {
   const r = (raw ?? {}) as Record<string, unknown>;
@@ -253,7 +262,8 @@ export function parseAnalyzeRequest(raw: unknown): {
     throw new RequestError("bad_images", "Exactly three photos are required: front, left and right.");
   }
   images.sort((a, b) => VIEWS.indexOf(a.view) - VIEWS.indexOf(b.view));
-  return { intake, region, images };
+  const lang = LANGS.includes(r.lang as never) ? (r.lang as Lang) : "en";
+  return { intake, region, lang, images };
 }
 
 // ------------------------------------------------------------ sanitising --
@@ -266,7 +276,39 @@ export function parseAnalyzeRequest(raw: unknown): {
 const DIAGNOSTIC =
   /\b(acne|eczema|rosacea|melasma|dermatitis|psoriasis|vitiligo|melanoma|carcinoma|cancer|infection|infected|fungal|tinea|ringworm|impetigo|lupus|hives|urticaria|keratosis|folliculitis|cellulitis|shingles|herpes|diagnos\w*|you have|suffer\w*|cysts?|cystic|warts?|scabies|abscess|sarcoidosis|tumou?r|malignan\w*|disease|disorder|syndrome)\b/i;
 
-export const containsDiagnosis = (text: string): boolean => DIAGNOSTIC.test(text);
+/**
+ * The same list in Arabic. Spelling variants are folded first, and common
+ * prefixes (the, and, in, for) and short endings are allowed around each word.
+ */
+const AR_LETTER = "\u0621-\u064A";
+const DIAGNOSTIC_AR = new RegExp(
+  `(?:^|[^${AR_LETTER}])(?:[وف]?(?:ال|بال|كال|لل|[بكل])?)(?:${[
+    "حب الشباب", "عد شايع", "العد الوردي", "الورديه", "وردي[هة] الوجه", "روزاسي[اه]", "اكزيما", "ا?كزيم[اه]", "التهاب(?:ات)? (?:ال)?جلد",
+    "التهاب جلدي", "صدفي[هة]", "كلف", "بهاق", "سرطان", "ميلانوم[اه]", "ورم", "اورام", "خبيث", "عدوي", "فطري", "فطريات", "سعف[هة]",
+    "قوباء", "ذيب[هة]", "ذءب[هة]", "شري", "هربس", "حزام ناري", "كيس", "اكياس", "تكيس", "ثولول", "ثاليل", "ثءاليل", "جرب", "خراج",
+    "تقران", "التهاب (?:ال)?جريبات", "التهاب (?:ال)?نسيج", "متلازم[هة]", "مرض", "امراض", "مصاب", "تعاني", "يعاني", "تشخيص",
+  ].join("|")})[${AR_LETTER}]{0,3}(?=$|[^${AR_LETTER}])`,
+);
+const foldArabic = (s: string) =>
+  s
+    .replace(/[\u064B-\u0652\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ئ/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ة/g, "ه");
+
+export const containsDiagnosis = (text: string): boolean =>
+  DIAGNOSTIC.test(text) || DIAGNOSTIC_AR.test(foldArabic(text));
+
+/** Capitalised names, shared with the interface dictionary. */
+const TRAIT_NAMES: Record<keyof VisibleTraits, string> = {
+  oil_sheen: "Oil sheen",
+  visible_redness: "Visible redness",
+  uneven_tone_spots: "Uneven tone",
+  surface_texture: "Surface texture",
+  visible_blemishes: "Visible blemishes",
+};
 
 const TRAIT_PHRASES: Record<keyof VisibleTraits, string> = {
   oil_sheen: "oil sheen",
@@ -276,7 +318,14 @@ const TRAIT_PHRASES: Record<keyof VisibleTraits, string> = {
   visible_blemishes: "visible blemishes",
 };
 
-export function summaryFromTraits(traits: VisibleTraits): string {
+export function summaryFromTraits(traits: VisibleTraits, lang: Lang = "en"): string {
+  if (lang === "ar") {
+    const t = translator(lang);
+    const list = TRAIT_KEYS.filter((k) => traits[k] !== "none")
+      .sort((a, b) => LEVELS.indexOf(traits[b]) - LEVELS.indexOf(traits[a]))
+      .map((k) => `${t(TRAIT_NAMES[k])} (${t(traits[k])})`);
+    return list.length ? `علامات تتوافق مع: ${list.join("، ")}.` : "علامات تتوافق مع بشرة هادئة ومتجانسة.";
+  }
   const parts = (Object.keys(TRAIT_PHRASES) as (keyof VisibleTraits)[])
     .filter((k) => traits[k] !== "none")
     .sort((a, b) => LEVELS.indexOf(traits[b]) - LEVELS.indexOf(traits[a]))
@@ -336,7 +385,8 @@ const GENERIC_ESCALATION =
   "The photos show something a dermatologist should look at in person.";
 
 /** Coerce whatever the model returned into the strict contract. Throws if unusable. */
-export function sanitizeVision(raw: unknown): VisionResult {
+export function sanitizeVision(raw: unknown, lang: Lang = "en"): VisionResult {
+  const tr = translator(lang);
   if (!raw || typeof raw !== "object") throw new Error("Vision output is not an object");
   const r = raw as Record<string, unknown>;
   const q = (r.image_quality ?? {}) as Record<string, unknown>;
@@ -354,12 +404,13 @@ export function sanitizeVision(raw: unknown): VisionResult {
     return {
       image_quality: {
         usable: false,
-        issues: issues.length ? issues : ["The photos could not be assessed. Please retake them in good light."],
+        issues: issues.length ? issues : [tr("The photos could not be assessed. Please retake them in good light.")],
       },
       visible_traits: null,
       medical_escalation_flag: false,
       escalation_reason: null,
-      observational_summary: "Please retake your photos so we can assess them.",
+      observational_summary: tr("Please retake your photos so we can assess them."),
+      lang,
     };
   }
 
@@ -370,12 +421,12 @@ export function sanitizeVision(raw: unknown): VisionResult {
   let reason: string | null = null;
   if (flag) {
     const text = typeof r.escalation_reason === "string" ? r.escalation_reason.trim().slice(0, 240) : "";
-    reason = text && !containsDiagnosis(text) ? text : GENERIC_ESCALATION;
+    reason = text && !containsDiagnosis(text) ? text : tr(GENERIC_ESCALATION);
   }
 
   const summaryRaw =
     typeof r.observational_summary === "string" ? r.observational_summary.trim().slice(0, 320) : "";
-  const summary = summaryRaw && !containsDiagnosis(summaryRaw) ? summaryRaw : summaryFromTraits(traits);
+  const summary = summaryRaw && !containsDiagnosis(summaryRaw) ? summaryRaw : summaryFromTraits(traits, lang);
 
   return {
     image_quality: { usable: true, issues },
@@ -385,5 +436,6 @@ export function sanitizeVision(raw: unknown): VisionResult {
     observational_summary: summary,
     zones: readZones(r.zones),
     medical_findings: readFindings(r.medical_findings),
+    lang,
   };
 }

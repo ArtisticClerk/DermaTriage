@@ -3,6 +3,7 @@
  * Photos are never stored: they exist in memory during a scan and are
  * discarded when the scan finishes or is cancelled.
  */
+import type { Lang } from "./i18n";
 import type { DiaryEntry, Intake, Plan, Region, VisionResult } from "./types";
 
 const KEY = "dermatriage:v1";
@@ -17,6 +18,8 @@ export interface SavedResult {
 
 export interface Store {
   region: Region;
+  /** Unset until chosen, so a first visit can follow the browser language. */
+  lang?: Lang;
   lastResult: SavedResult | null;
   diary: DiaryEntry[];
 }

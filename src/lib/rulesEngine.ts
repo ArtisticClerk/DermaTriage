@@ -15,6 +15,7 @@ import indiaCatalog from "./catalog/india.json";
 import kbeautyCatalog from "./catalog/kbeauty.json";
 import gccCatalog from "./catalog/gcc.json";
 import { checkClashes } from "./clashes";
+import { translator, type Lang } from "./i18n";
 import { actionFor, findingText, whereText, zonesFor } from "./findings";
 import {
   LEVELS,
@@ -84,19 +85,22 @@ export function concernIndex(traits: VisibleTraits): number {
 
 type PhotoFindings = Pick<
   VisionResult,
-  "medical_escalation_flag" | "escalation_reason" | "zones" | "medical_findings"
+  "medical_escalation_flag" | "escalation_reason" | "zones" | "medical_findings" | "lang"
 >;
 
 export function triage(
   intake: Intake,
   traits: VisibleTraits | null,
   vision?: PhotoFindings,
+  lang: Lang = "en",
 ): Triage {
-  const reasons = intake.redFlags.map((f) => RED_FLAG_LABELS[f]);
+  const t = translator(lang);
+  const reasons = intake.redFlags.map((f) => t(RED_FLAG_LABELS[f]));
   if (vision?.medical_escalation_flag) {
     reasons.push(
-      vision.escalation_reason?.trim() ||
-        "The photos show something a dermatologist should look at in person.",
+      // Free text written in the other language is replaced by the general line.
+      ((vision.lang ?? "en") === lang && vision.escalation_reason?.trim()) ||
+        t("The photos show something a dermatologist should look at in person."),
     );
   }
   const softNotes: string[] = [];
@@ -105,10 +109,12 @@ export function triage(
     const action = actionFor(f);
     if (action === "advise") {
       softNotes.push(
-        `Worth asking a dermatologist about: ${findingText(f).toLowerCase()}. Go sooner if it is new, changing, sore or itchy.`,
+        t("Worth asking a dermatologist about: {0}. Go sooner if it is new, changing, sore or itchy.", [
+          findingText(f, lang).toLowerCase(),
+        ]),
       );
     } else {
-      reasons.push(findingText(f));
+      reasons.push(findingText(f, lang));
       if (action === "prompt") urgent = true;
     }
   }
@@ -133,7 +139,7 @@ export function triage(
     escalate: reasons.length > 0,
     urgent,
     reasons,
-    softNotes,
+    softNotes: softNotes.map((n) => t(n)),
   };
 }
 
@@ -399,20 +405,20 @@ export function buildWeek(actives: ActiveRec[]): NightPlan[] {
 
   const recovery: NightPlan = { day: "", focus: "Recovery: cleanse and moisturise only", kind: "recovery" };
   const week: NightPlan[] = DAYS.map((day) => ({ ...recovery, day }));
-  const set = (i: number, focus: string, kind: NightPlan["kind"]) => {
-    week[i] = { day: DAYS[i], focus, kind };
+  const set = (i: number, focus: string, kind: NightPlan["kind"], ingredient: IngredientId) => {
+    week[i] = { day: DAYS[i], focus, kind, ingredient };
   };
 
   if (retinoid) {
-    set(0, "Retinoid", "treatment");
-    set(4, "Retinoid", "treatment");
-    if (exfoliant) set(2, exfoliant.name, "exfoliant");
+    set(0, "Retinoid", "treatment", "retinoid");
+    set(4, "Retinoid", "treatment", "retinoid");
+    if (exfoliant) set(2, exfoliant.name, "exfoliant", exfoliant.id);
   } else if (exfoliant) {
-    set(1, exfoliant.name, "exfoliant");
-    set(4, exfoliant.name, "exfoliant");
+    set(1, exfoliant.name, "exfoliant", exfoliant.id);
+    set(4, exfoliant.name, "exfoliant", exfoliant.id);
   }
   if (pmDaily) {
-    for (let i = 0; i < 7; i += 2) set(i, pmDaily.name, "treatment");
+    for (let i = 0; i < 7; i += 2) set(i, pmDaily.name, "treatment", pmDaily.id);
   }
   return week;
 }
@@ -524,17 +530,15 @@ const CATALOGS: Record<Region, RegionCatalog> = {
   gcc: gccCatalog,
 };
 
-export const REGION_LABELS: Record<Region, string> = {
-  global: `${globalCatalog.label} · ${globalCatalog.retailer}`,
-  india: `${indiaCatalog.label} · ${indiaCatalog.retailer}`,
-  kbeauty: `${kbeautyCatalog.label} · ${kbeautyCatalog.retailer}`,
-  gcc: `${gccCatalog.label} · ${gccCatalog.retailer}`,
-};
+export const REGION_INFO = Object.fromEntries(
+  Object.entries(CATALOGS).map(([k, c]) => [k, { label: c.label, retailer: c.retailer }]),
+) as Record<Region, { label: string; retailer: string }>;
 
 type Formulation = { title: string; lookFor: string; skip?: string; query: string };
 const FORMULATIONS = formulations.items as Record<string, Formulation>;
 
-export function productsFor(keys: string[], region: Region): ProductCard[] {
+export function productsFor(keys: string[], region: Region, lang: Lang = "en"): ProductCard[] {
+  const t = translator(lang);
   const cat = CATALOGS[region];
   const cards: ProductCard[] = [];
   for (const key of [...new Set(keys)]) {
@@ -545,12 +549,12 @@ export function productsFor(keys: string[], region: Region): ProductCard[] {
     if (cat.affiliateParam) url += (url.includes("?") ? "&" : "?") + cat.affiliateParam;
     cards.push({
       key,
-      title: f.title,
-      lookFor: f.lookFor,
-      skip: f.skip,
+      title: t(f.title),
+      lookFor: t(f.lookFor),
+      skip: f.skip && t(f.skip),
       retailer: cat.retailer,
       url,
-      regionNote: cat.notes[key],
+      regionNote: cat.notes[key] && t(cat.notes[key]),
     });
   }
   return cards;
@@ -563,9 +567,15 @@ export function buildPlan(
   traits: VisibleTraits | null,
   region: Region,
   vision?: PhotoFindings,
+  lang: Lang = "en",
 ): Plan {
-  const t = triage(intake, traits, vision);
-  const focus = scoreConcerns(intake, traits);
+  const tr = translator(lang);
+  const t = triage(intake, traits, vision, lang);
+  const focus = scoreConcerns(intake, traits).map((f) => ({
+    ...f,
+    label: tr(f.label),
+    sources: f.sources.map((s) => tr(s)),
+  }));
   const mode = traits ? "photo+intake" : "intake-only";
 
   // Medical vs. cosmetic boundary: when a red flag is present, product and
@@ -584,7 +594,15 @@ export function buildPlan(
     };
   }
 
-  const { actives, cautions } = selectActives(intake, focus);
+  const selected = selectActives(intake, focus);
+  const cautions = selected.cautions;
+  const actives = selected.actives.map((a) => ({
+    ...a,
+    name: tr(a.name),
+    strength: tr(a.strength),
+    why: tr(a.why),
+    howTo: tr(a.howTo),
+  })) as ActiveRec[];
   const zones = vision?.zones ?? [];
   for (const a of actives) {
     // Spot-use tips only for actives that suit part of the face.
@@ -592,10 +610,23 @@ export function buildPlan(
     const areas = [
       ...new Set(focus.filter((f) => CANDIDATES[f.concern].includes(a.id)).flatMap((f) => zonesFor(f.concern, zones))),
     ];
-    if (areas.length && areas.length < 5) a.where = whereText(areas);
+    if (areas.length && areas.length < 5) a.where = whereText(areas, lang);
   }
-  const routine = buildRoutine(intake, focus, actives);
-  const clashNotes = checkClashes(actives.map((a) => a.id)).filter((c) => c.severity !== "fine");
+  const base = buildRoutine(intake, focus, actives);
+  const localStep = (s: RoutineStep): RoutineStep => ({
+    ...s,
+    label: tr(s.label),
+    detail: tr(s.detail),
+    cadence: s.cadence && tr(s.cadence),
+  });
+  const routine = {
+    am: base.am.map(localStep),
+    pm: base.pm.map(localStep),
+    week: base.week.map((n) => ({ ...n, day: tr(n.day), focus: tr(n.focus) })),
+  };
+  const clashNotes = checkClashes(actives.map((a) => a.id))
+    .filter((c) => c.severity !== "fine")
+    .map((c) => ({ ...c, title: tr(c.title), advice: tr(c.advice) }));
   const keys = [...routine.am, ...routine.pm]
     .map((s) => s.productKey)
     .filter((k): k is string => Boolean(k));
@@ -614,7 +645,7 @@ export function buildPlan(
     actives,
     routine,
     clashNotes,
-    cautions,
-    products: productsFor(keys, region),
+    cautions: cautions.map((c) => tr(c)),
+    products: productsFor(keys, region, lang),
   };
 }

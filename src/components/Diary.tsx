@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
+import { dateLocale } from "@/lib/i18n";
+import { summaryFromTraits } from "@/lib/vision";
 import { TRAIT_LABELS, levelValue } from "@/lib/rulesEngine";
 import { TRAIT_KEYS, type DiaryEntry, type TraitKey } from "@/lib/types";
 import type { Tab } from "./App";
 import { ArrowIcon, Button, Card, Chip, SectionTitle, TrashIcon } from "./ui";
+import { useLang, useT } from "./i18n";
 
 type Series = "overall" | TraitKey;
 
-const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
 
 export function Diary({
   entries,
@@ -21,18 +24,24 @@ export function Diary({
   onNote: (id: string, note: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleDateString(dateLocale(lang), { day: "numeric", month: "short" });
+  const summaryOf = (e: DiaryEntry) => {
+    if (e.escalated) return t("Advised to see a dermatologist. Product suggestions paused.");
+    if (e.traits && (e.lang ?? "en") !== lang) return summaryFromTraits(e.traits, lang);
+    return t(e.summary);
+  };
   const [series, setSeries] = useState<Series>("overall");
   const scans = entries.filter((e) => e.traits && e.index !== null);
 
   if (entries.length === 0) {
     return (
       <div className="pt-10 text-center">
-        <h1 className="text-[26px] font-medium text-ink">Your diary is empty</h1>
-        <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-soft">
-          Each check-in is saved here on your device so you can see how your skin changes over weeks.
-        </p>
-        <Button className="mt-6" onClick={() => go("scan")}>
-          Start your check-in <ArrowIcon className="size-5" />
+        <h1 className="text-[26px] font-medium text-ink">{t("Your diary is empty")}</h1>
+        <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-soft">{t("Each check-in is saved here on your device so you can see how your skin changes over weeks.")}</p>
+        <Button className="mt-6" onClick={() => go("scan")}>{t("Start your check-in")}{" "}<ArrowIcon className="size-5" />
         </Button>
       </div>
     );
@@ -49,18 +58,16 @@ export function Diary({
 
   return (
     <div className="space-y-5">
-      <h1 className="text-[28px] leading-tight font-medium text-ink">Progress diary</h1>
+      <h1 className="text-[28px] leading-tight font-medium text-ink">{t("Progress diary")}</h1>
 
       <Card>
-        <SectionTitle hint="Lower is calmer">Trend</SectionTitle>
+        <SectionTitle hint={t("Lower is calmer")}>{t("Trend")}</SectionTitle>
         <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1">
-          <Chip selected={series === "overall"} onClick={() => setSeries("overall")}>
-            Overall
-          </Chip>
+          <Chip selected={series === "overall"} onClick={() => setSeries("overall")}>{t("Overall")}</Chip>
           {TRAIT_KEYS.map((k) => (
             <span key={k} className="shrink-0">
               <Chip selected={series === k} onClick={() => setSeries(k)}>
-                {TRAIT_LABELS[k]}
+                {t(TRAIT_LABELS[k])}
               </Chip>
             </span>
           ))}
@@ -70,34 +77,36 @@ export function Diary({
             <TrendChart points={points} max={max} levels={series !== "overall"} />
             <p className="mt-2 text-sm text-ink">
               {delta === 0
-                ? "No change since your first photo check-in."
-                : delta! < 0
-                  ? `Calmer than your first photo check-in${series === "overall" ? ` by ${Math.abs(delta!)} points` : ""}.`
-                  : `More visible than your first photo check-in${series === "overall" ? ` by ${delta} points` : ""}.`}
+                ? t("No change since your first photo check-in.")
+                : t(
+                    delta! < 0
+                      ? "Calmer than your first photo check-in."
+                      : "More visible than your first photo check-in.",
+                  )}
+              {delta !== 0 && series === "overall" && ` ${t("Change: {0} points.", [Math.abs(delta!)])}`}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-soft">
-              Lighting changes readings. Take photos in the same spot and light each time. Most ingredients
-              need 8 to 12 weeks to show.
-            </p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t("Lighting changes readings. Take photos in the same spot and light each time. Most ingredients need 8 to 12 weeks to show.")}</p>
           </>
         ) : (
           <p className="rounded-xl bg-paper p-4 text-sm leading-relaxed text-ink-soft">
-            {points.length === 1
-              ? "One photo check-in recorded. Add another in two to four weeks to see a trend."
-              : "The trend uses photo check-ins. Complete one with photos to begin."}
+            {t(
+              points.length === 1
+                ? "One photo check-in recorded. Add another in two to four weeks to see a trend."
+                : "The trend uses photo check-ins. Complete one with photos to begin.",
+            )}
           </p>
         )}
       </Card>
 
       <section>
-        <SectionTitle hint={`${entries.length} saved on this device`}>Check-ins</SectionTitle>
+        <SectionTitle hint={t("{0} saved on this device", [entries.length])}>{t("Check-ins")}</SectionTitle>
         <ul className="space-y-3">
           {[...entries].reverse().map((e) => (
             <li key={e.id} className="rounded-2xl border border-line bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[15px] font-semibold text-ink">
-                    {new Date(e.date).toLocaleDateString(undefined, {
+                    {new Date(e.date).toLocaleDateString(dateLocale(lang), {
                       weekday: "short",
                       day: "numeric",
                       month: "short",
@@ -105,30 +114,30 @@ export function Diary({
                     })}
                   </p>
                   <p className="text-[13px] text-ink-soft">
-                    {e.mode === "photo+intake" ? "Photos and answers" : "Answers only"}
-                    {e.index !== null && ` · Index ${e.index}`}
+                    {t(e.mode === "photo+intake" ? "Photos and answers" : "Answers only")}
+                    {e.index !== null && ` · ${t("Index {0}", [e.index])}`}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onDelete(e.id)}
-                  aria-label={`Delete check-in from ${fmt(e.date)}`}
+                  aria-label={t("Delete check-in from {0}", [fmt(e.date)])}
                   className="grid size-10 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-paper hover:text-ink"
                 >
                   <TrashIcon className="size-5" />
                 </button>
               </div>
               <p className={`mt-2 text-sm leading-relaxed ${e.escalated ? "font-medium text-warn" : "text-ink"}`}>
-                {e.summary}
+                {summaryOf(e)}
               </p>
               <label className="mt-3 block">
-                <span className="sr-only">Note for {fmt(e.date)}</span>
+                <span className="sr-only">{t("Note for {0}", [fmt(e.date)])}</span>
                 <textarea
                   defaultValue={e.note}
                   onBlur={(ev) => ev.target.value !== e.note && onNote(e.id, ev.target.value.slice(0, 500))}
                   rows={2}
                   maxLength={500}
-                  placeholder="Add a note: new product, travel, sleep, stress…"
+                  placeholder={t("Add a note: new product, travel, sleep, stress…")}
                   className="w-full resize-none rounded-xl border border-line bg-paper p-3 text-sm text-ink placeholder:text-ink-soft/80"
                 />
               </label>
@@ -149,6 +158,7 @@ function TrendChart({
   max: number;
   levels: boolean;
 }) {
+  const t = useT();
   const W = 320;
   const H = 150;
   const pad = { l: 34, r: 10, t: 10, b: 24 };
@@ -158,10 +168,10 @@ function TrendChart({
   const area = `${line} L${x(points.length - 1).toFixed(1)},${y(0)} L${x(0)},${y(0)} Z`;
   const ticks = levels
     ? [
-        { v: 0, t: "None" },
-        { v: 1, t: "Low" },
-        { v: 2, t: "Mod" },
-        { v: 3, t: "High" },
+        { v: 0, t: t("None") },
+        { v: 1, t: t("Low") },
+        { v: 2, t: t("Mod") },
+        { v: 3, t: t("High") },
       ]
     : [0, 50, 100].map((v) => ({ v, t: String(v) }));
   const labelIdx = points.length <= 4 ? points.map((_, i) => i) : [0, points.length - 1];
@@ -170,14 +180,19 @@ function TrendChart({
     <svg
       viewBox={`0 0 ${W} ${H}`}
       className="w-full"
+      style={{ direction: "ltr" }}
       role="img"
-      aria-label={`Trend across ${points.length} check-ins, from ${points[0].value} to ${points[points.length - 1].value}`}
+      aria-label={t("Trend across {0} check-ins, from {1} to {2}", [
+        points.length,
+        points[0].value,
+        points[points.length - 1].value,
+      ])}
     >
-      {ticks.map((t) => (
-        <g key={t.v}>
-          <line x1={pad.l} x2={W - pad.r} y1={y(t.v)} y2={y(t.v)} stroke="var(--color-line)" strokeWidth="1" />
-          <text x={pad.l - 6} y={y(t.v) + 3.5} textAnchor="end" fontSize="10" fill="var(--color-ink-soft)">
-            {t.t}
+      {ticks.map((tick) => (
+        <g key={tick.v}>
+          <line x1={pad.l} x2={W - pad.r} y1={y(tick.v)} y2={y(tick.v)} stroke="var(--color-line)" strokeWidth="1" />
+          <text x={pad.l - 6} y={y(tick.v) + 3.5} textAnchor="end" fontSize="10" fill="var(--color-ink-soft)">
+            {tick.t}
           </text>
         </g>
       ))}

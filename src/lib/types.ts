@@ -3,6 +3,8 @@
  * route and the deterministic rules engine.
  */
 
+import type { Lang } from "./i18n";
+
 /** Ordinal scale used for every visible trait. "mild" is accepted as an alias of "low". */
 export const LEVELS = ["none", "low", "moderate", "high"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -62,6 +64,8 @@ export interface VisionResult {
   /** Missing on results saved before these were added. */
   zones?: ZoneReading[];
   medical_findings?: MedicalFinding[];
+  /** Language of the free text. English when missing. */
+  lang?: Lang;
 }
 
 export const SKIN_TYPES = ["oily", "dry", "combination", "normal", "unsure"] as const;
@@ -164,6 +168,7 @@ export interface RoutineStep {
 
 export interface NightPlan {
   day: string;
+  ingredient?: IngredientId;
   focus: string;
   kind: "treatment" | "exfoliant" | "recovery";
 }
@@ -211,6 +216,7 @@ export interface AnalyzeRequest {
   consent: boolean;
   intake: Intake;
   region: Region;
+  lang?: Lang;
   images: { view: "front" | "left" | "right"; dataUrl: string }[];
 }
 
@@ -233,6 +239,7 @@ export interface DiaryEntry {
   /** 0-100, lower is calmer. Null for intake-only entries. */
   index: number | null;
   summary: string;
+  lang?: Lang;
   escalated: boolean;
   note: string;
 }
