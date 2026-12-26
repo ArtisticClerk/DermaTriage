@@ -1,5 +1,5 @@
 /**
- * Vision step: prompt, tool schema, request validation and response
+ * Vision step: prompt, output schema, request validation and response
  * sanitising. Server-only in practice (imported by /api/analyze), but free of
  * Node-specific APIs so it can be unit-tested and reused in a Worker.
  */
@@ -46,44 +46,40 @@ HARD RULES
 - Never recommend products, ingredients or treatments. A separate rules engine does that.
 - Never comment on identity, age, gender, ethnicity, attractiveness, or anything other than the skin surface.
 - If you are unsure about a trait, choose the lower rating.
-- Reply only by calling the report_skin_observations tool.`;
+- Reply only with the requested JSON object.`;
 
-export const TOOL = {
-  name: "report_skin_observations",
-  description:
-    "Report the photo-quality gate result and observational cosmetic skin traits. Never include a diagnosis.",
-  input_schema: {
-    type: "object",
-    additionalProperties: false,
-    required: [
-      "image_quality",
-      "visible_traits",
-      "medical_escalation_flag",
-      "escalation_reason",
-      "observational_summary",
-    ],
-    properties: {
-      image_quality: {
-        type: "object",
-        additionalProperties: false,
-        required: ["usable", "issues"],
-        properties: {
-          usable: { type: "boolean" },
-          issues: { type: "array", items: { type: "string" } },
-        },
+/** JSON schema passed as output_config.format, so the reply always matches the contract. */
+export const OUTPUT_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "image_quality",
+    "visible_traits",
+    "medical_escalation_flag",
+    "escalation_reason",
+    "observational_summary",
+  ],
+  properties: {
+    image_quality: {
+      type: "object",
+      additionalProperties: false,
+      required: ["usable", "issues"],
+      properties: {
+        usable: { type: "boolean" },
+        issues: { type: "array", items: { type: "string" } },
       },
-      visible_traits: {
-        type: "object",
-        additionalProperties: false,
-        required: [...TRAIT_KEYS],
-        properties: Object.fromEntries(
-          TRAIT_KEYS.map((k) => [k, { type: "string", enum: [...LEVELS] }]),
-        ),
-      },
-      medical_escalation_flag: { type: "boolean" },
-      escalation_reason: { type: ["string", "null"] },
-      observational_summary: { type: "string" },
     },
+    visible_traits: {
+      type: "object",
+      additionalProperties: false,
+      required: [...TRAIT_KEYS],
+      properties: Object.fromEntries(
+        TRAIT_KEYS.map((k) => [k, { type: "string", enum: [...LEVELS] }]),
+      ),
+    },
+    medical_escalation_flag: { type: "boolean" },
+    escalation_reason: { anyOf: [{ type: "string" }, { type: "null" }] },
+    observational_summary: { type: "string" },
   },
 } as const;
 

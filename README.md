@@ -39,7 +39,7 @@ Browser (React, Tailwind)                    Server (Next.js route handler)
 | Path | Purpose |
 | --- | --- |
 | `src/app/api/analyze/route.ts` | The serverless endpoint. Only place the API key is read. |
-| `src/lib/vision.ts` | System prompt, tool schema (the JSON contract), request validation, output sanitiser |
+| `src/lib/vision.ts` | System prompt, output schema (the JSON contract), request validation, output sanitiser |
 | `src/lib/rulesEngine.ts` | Deterministic engine: triage, focus areas, actives, AM/PM routine, weekly night plan, product cards |
 | `src/lib/clashes.ts` | Pairwise ingredient interaction table |
 | `src/lib/catalog/*.json` | Brand-neutral formulation specs, one retailer file per region, teledermatology partners |
@@ -48,7 +48,7 @@ Browser (React, Tailwind)                    Server (Next.js route handler)
 
 ### The model observes; the rules decide
 
-Claude is asked only to gate photo quality and rate five visible traits (`none`, `low`, `moderate`, `high`; `mild` is accepted as `low`). It is forced to answer through a tool call, so the reply is always structured. Every ingredient, routine step and product comes from `rulesEngine.ts`, so the same input always gives the same plan and each recommendation traces to a rule.
+Claude is asked only to gate photo quality and rate five visible traits (`none`, `low`, `moderate`, `high`; `mild` is accepted as `low`). Its reply is constrained to a JSON schema (structured outputs), so it is always structured. Every ingredient, routine step and product comes from `rulesEngine.ts`, so the same input always gives the same plan and each recommendation traces to a rule.
 
 ### Regulatory guardrails (SaMD avoidance)
 

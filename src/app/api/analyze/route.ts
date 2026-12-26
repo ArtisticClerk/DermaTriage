@@ -12,8 +12,8 @@ import { buildPlan } from "@/lib/rulesEngine";
 import type { AnalyzeResponse, ApiError, VisionResult } from "@/lib/types";
 import {
   RequestError,
+  OUTPUT_SCHEMA,
   SYSTEM_PROMPT,
-  TOOL,
   intakeForPrompt,
   parseAnalyzeRequest,
   sanitizeVision,
@@ -87,18 +87,26 @@ async function callClaude(
     },
     body: JSON.stringify({
       model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-      max_tokens: 700,
+      // Current models think before answering, and thinking counts toward this limit.
+      max_tokens: 6000,
       system: SYSTEM_PROMPT,
-      tools: [TOOL],
-      tool_choice: { type: "tool", name: TOOL.name },
+      output_config: {
+        effort: "low",
+        format: { type: "json_schema", schema: OUTPUT_SCHEMA },
+      },
       messages: [{ role: "user", content }],
     }),
     signal: AbortSignal.timeout(50_000),
   });
 
   if (!res.ok) {
-    // Log status only. Never log the request body: it contains photos.
-    console.error(`[analyze] Claude API returned ${res.status}`);
+    // Log the API's own error text only. Never log the request body: it contains photos.
+    const detail = (await res.json().catch(() => null)) as {
+      error?: { type?: string; message?: string };
+    } | null;
+    console.error(
+      `[analyze] Claude API returned ${res.status} ${detail?.error?.type ?? ""}: ${(detail?.error?.message ?? "").slice(0, 300)}`,
+    );
     throw new RequestError(
       res.status === 429 || res.status === 529 ? "upstream_busy" : "upstream_error",
       res.status === 429 || res.status === 529
@@ -107,16 +115,25 @@ async function callClaude(
       502,
     );
   }
-  const data = (await res.json()) as { content?: { type: string; name?: string; input?: unknown }[] };
-  const block = data.content?.find((b) => b.type === "tool_use" && b.name === TOOL.name);
-  if (!block) {
+  const data = (await res.json()) as {
+    stop_reason?: string;
+    content?: { type: string; text?: string }[];
+  };
+  const text = (data.content ?? [])
+    .filter((b) => b.type === "text")
+    .map((b) => b.text ?? "")
+    .join("");
+  try {
+    if (data.stop_reason !== "end_turn") throw new Error("incomplete");
+    return JSON.parse(text);
+  } catch {
+    console.error(`[analyze] no usable JSON, stop_reason=${data.stop_reason}`);
     throw new RequestError(
       "upstream_declined",
       "The photos could not be assessed. You can retake them or continue with answers only.",
       502,
     );
   }
-  return block.input;
 }
 
 export async function POST(request: Request) {
