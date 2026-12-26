@@ -8,22 +8,18 @@
  * Privacy: photos are held in memory for the duration of the request only.
  * Nothing is written to disk or logged, and the response is never cached.
  */
+import { askClaude } from "@/lib/claude";
 import { buildPlan } from "@/lib/rulesEngine";
 import type { AnalyzeResponse, ApiError, VisionResult } from "@/lib/types";
 import {
   RequestError,
-  OUTPUT_SCHEMA,
-  SYSTEM_PROMPT,
   intakeForPrompt,
   parseAnalyzeRequest,
   sanitizeVision,
-  type ParsedImage,
 } from "@/lib/vision";
 
 export const maxDuration = 60;
 
-const API_URL = "https://api.anthropic.com/v1/messages";
-const DEFAULT_MODEL = "claude-sonnet-5-6";
 const MAX_BODY_BYTES = 4_200_000; // stays under Vercel's 4.5 MB request limit
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -63,79 +59,6 @@ const MOCK_VISION: VisionResult = {
   observational_summary: "Signs consistent with mild uneven tone and T-zone oil sheen.",
 };
 
-async function callClaude(
-  apiKey: string,
-  images: ParsedImage[],
-  intakeText: string,
-): Promise<unknown> {
-  const content: unknown[] = [];
-  for (const img of images) {
-    content.push({ type: "text", text: `Photo: ${img.view === "front" ? "front" : `${img.view} profile`}` });
-    content.push({
-      type: "image",
-      source: { type: "base64", media_type: img.mediaType, data: img.base64 },
-    });
-  }
-  content.push({ type: "text", text: intakeText });
-
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || DEFAULT_MODEL,
-      // Current models think before answering, and thinking counts toward this limit.
-      max_tokens: 6000,
-      system: SYSTEM_PROMPT,
-      output_config: {
-        effort: "low",
-        format: { type: "json_schema", schema: OUTPUT_SCHEMA },
-      },
-      messages: [{ role: "user", content }],
-    }),
-    signal: AbortSignal.timeout(50_000),
-  });
-
-  if (!res.ok) {
-    // Log the API's own error text only. Never log the request body: it contains photos.
-    const detail = (await res.json().catch(() => null)) as {
-      error?: { type?: string; message?: string };
-    } | null;
-    console.error(
-      `[analyze] Claude API returned ${res.status} ${detail?.error?.type ?? ""}: ${(detail?.error?.message ?? "").slice(0, 300)}`,
-    );
-    throw new RequestError(
-      res.status === 429 || res.status === 529 ? "upstream_busy" : "upstream_error",
-      res.status === 429 || res.status === 529
-        ? "The analysis service is busy. Please try again in a minute."
-        : "The analysis service could not process the photos.",
-      502,
-    );
-  }
-  const data = (await res.json()) as {
-    stop_reason?: string;
-    content?: { type: string; text?: string }[];
-  };
-  const text = (data.content ?? [])
-    .filter((b) => b.type === "text")
-    .map((b) => b.text ?? "")
-    .join("");
-  try {
-    if (data.stop_reason !== "end_turn") throw new Error("incomplete");
-    return JSON.parse(text);
-  } catch {
-    console.error(`[analyze] no usable JSON, stop_reason=${data.stop_reason}`);
-    throw new RequestError(
-      "upstream_declined",
-      "The photos could not be assessed. You can retake them or continue with answers only.",
-      502,
-    );
-  }
-}
-
 export async function POST(request: Request) {
   try {
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -171,7 +94,11 @@ export async function POST(request: Request) {
         "Photo analysis is not configured on this server. You can continue with answers only.",
       );
     } else {
-      const raw = await callClaude(apiKey, images, intakeForPrompt(intake));
+      const { raw } = await askClaude(
+        apiKey,
+        images.map((i) => ({ ...i, label: i.view === "front" ? "front" : `${i.view} profile` })),
+        intakeForPrompt(intake),
+      );
       try {
         vision = sanitizeVision(raw);
       } catch {

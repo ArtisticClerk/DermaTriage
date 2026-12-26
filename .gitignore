@@ -50,3 +50,7 @@ next-env.d.ts
 *.aab
 *.keystore
 *.jks
+
+# accuracy test: downloaded photos and results stay on this computer
+/eval/data
+/eval/results

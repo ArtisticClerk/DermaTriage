@@ -1,0 +1,82 @@
+condition,answer
+Allergic Contact Dermatitis,refer
+Eczema,refer
+Irritant Contact Dermatitis,refer
+CD - Contact dermatitis,refer
+"Contact dermatitis, NOS",refer
+"Acute dermatitis, NOS",refer
+Acute dermatitis,refer
+Acute and chronic dermatitis,refer
+"Chronic dermatitis, NOS",refer
+Rosacea,refer
+Perioral Dermatitis,refer
+Seborrheic Dermatitis,refer
+Urticaria,refer
+Psoriasis,refer
+Tinea,refer
+Tinea Versicolor,refer
+Impetigo,refer
+Drug Rash,refer
+Herpes Simplex,refer
+Herpes Zoster,refer
+Hypersensitivity,refer
+Cutaneous lupus,refer
+Photodermatitis,refer
+Pityriasis rosea,refer
+Actinic Keratosis,refer
+Leukocytoclastic Vasculitis,refer
+Cutaneous sarcoidosis,refer
+Prurigo nodularis,refer
+Lichen planus/lichenoid eruption,refer
+Lichen Simplex Chronicus,refer
+Viral Exanthem,refer
+Molluscum Contagiosum,refer
+Granuloma faciale,refer
+Granuloma annulare,refer
+SCC/SCCIS,refer
+Basal Cell Carcinoma,refer
+Skin cancer,refer
+Pityriasis lichenoides,refer
+Melasma,refer
+Vitiligo,refer
+Cellulitis,refer
+Abscess,refer
+Erythema multiforme,refer
+Purpura,refer
+Scabies,refer
+Ecthyma,refer
+Deep fungal infection,refer
+Syphilis,refer
+Leprosy,refer
+Dermatomyositis,refer
+Cutaneous T Cell Lymphoma,refer
+B-Cell Cutaneous Lymphoma,refer
+Primary cutaneous lymphoma,refer
+Dermatofibrosarcoma protuberans,refer
+Pemphigus,refer
+Erysipelas,refer
+Infected eczema,refer
+Localised skin infection,refer
+Skin infection,refer
+Infection of skin,refer
+Pyoderma,refer
+Bacterial pyoderma,refer
+Acne,cosmetic
+Comedone,cosmetic
+Keratosis pilaris,cosmetic
+Post-Inflammatory hyperpigmentation,cosmetic
+Xerosis,cosmetic
+Folliculitis,unsure
+Insect Bite,unsure
+Miliaria,unsure
+Scar Condition,unsure
+Inflicted skin lesions,unsure
+"Abrasion, scrape, or scab",unsure
+O/E - ecchymoses present,unsure
+Verruca vulgaris,unsure
+Cyst,unsure
+Acanthosis nigricans,unsure
+Flushing,unsure
+Sunburn,unsure
+SK/ISK,unsure
+Hemangioma,unsure

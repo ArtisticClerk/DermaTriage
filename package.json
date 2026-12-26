@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/make-icons.mjs",
     "cap:sync": "cap sync android",
-    "cap:open": "cap open android"
+    "cap:open": "cap open android",
+    "test:accuracy": "tsx eval/run-scin.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",
@@ -32,7 +33,11 @@
     "eslint-config-next": "16.5.3",
     "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20.19"
   }
 }

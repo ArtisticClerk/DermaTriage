@@ -44,7 +44,9 @@ Browser (React, Tailwind)                    Server (Next.js route handler)
 | `src/lib/clashes.ts` | Pairwise ingredient interaction table |
 | `src/lib/catalog/*.json` | Brand-neutral formulation specs, one retailer file per region, teledermatology partners |
 | `src/components/*` | The four tabs: Home, Check-in wizard, Routine (results), Diary |
-| `tests/engine.test.ts` | 27 unit tests |
+| `src/lib/claude.ts` | The one call to the Claude API, shared by the app and the accuracy test |
+| `tests/*` | Unit tests |
+| `eval/*` | Accuracy test against the public SCIN dataset |
 
 ### The model observes; the rules decide
 
@@ -97,6 +99,26 @@ cd android && ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.
 ```
 
 Requires Android Studio (its bundled JDK is fine). To let the photo picker open the camera inside the WebView, add `<uses-permission android:name="android.permission.CAMERA" />` to `android/app/src/main/AndroidManifest.xml`. For a Play Store build, create a signing key and use `./gradlew bundleRelease`.
+
+## Accuracy test
+
+Checks the photo step against [SCIN](https://github.com/google-research-datasets/scin), a public dataset of skin photos with dermatologist labels. It uses the same prompt, model and output filter as the app.
+
+On Windows, double-click `run-accuracy-test.cmd`. Elsewhere:
+
+```bash
+npm run test:accuracy                               # 20 cases, stops at $1
+npm run test:accuracy -- --cases 205 --max-usd 10   # every usable case
+npm run test:accuracy -- --repeat 5                 # also re-reads 10 cases five times
+npm run test:accuracy -- --plan                     # shows the sample, spends nothing
+```
+
+It reads `ANTHROPIC_API_KEY` from `.env.local`, downloads photos to `eval/data`, and writes `eval/results/scorecard.html` and `cases.csv`. Both folders are git-ignored. Finished cases are saved, so running it again continues without paying twice.
+
+- `eval/referral-key.csv` decides which conditions count as `refer`, `cosmetic` or `unsure`. **It is a draft and needs a dermatologist's review.** Editing it re-scores finished cases for free.
+- With the draft key SCIN has 205 usable face, head and neck cases: 197 refer (14 on dark skin) and 8 cosmetic. That is enough to measure missed referrals, but not false alarms or differences on dark skin.
+- SCIN photos are close-ups, so the test tells Claude not to reject them for missing views. The three-photo check-in itself is not tested.
+- The photos show medical conditions and some are graphic. SCIN's licence forbids trying to identify anyone in them.
 
 ## Customising
 
