@@ -355,7 +355,8 @@ export function ScanWizard({
             />
             <span>
               I agree to send these three photos to Anthropic&apos;s Claude vision service for a one-time
-              assessment of visible skin traits. DermaTriage does not keep them.
+              assessment of visible skin traits. DermaTriage does not keep them. Anthropic may keep a copy for up to 30
+              days, or longer if the law or its safety rules require it.
             </span>
           </label>
         </Question>

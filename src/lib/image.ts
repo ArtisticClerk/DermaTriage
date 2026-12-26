@@ -3,7 +3,7 @@
  * photo (keeping uploads well under the server limit) and drops EXIF metadata
  * such as GPS location and device details before anything leaves the device.
  */
-const MAX_EDGE = 1024;
+const MAX_EDGE = 1400;
 const QUALITY = 0.85;
 
 export async function prepareImage(file: File): Promise<string> {

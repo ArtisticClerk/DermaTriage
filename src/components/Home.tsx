@@ -16,7 +16,7 @@ const STEPS = [
   {
     Icon: CameraIcon,
     title: "Three photos",
-    text: "Front, left and right. We read visible traits like shine, tone and texture.",
+    text: "Front, left and right. We check for signs a doctor should see, then map each area of your face.",
   },
   {
     Icon: LeafIcon,
@@ -102,7 +102,7 @@ export function Home({
         <ul className="space-y-2.5 text-sm leading-relaxed text-ink">
           {[
             "Photos are sent for analysis only after you agree, over an encrypted connection.",
-            "Photos are never saved by DermaTriage. They are discarded as soon as your result is ready.",
+            "DermaTriage never saves your photos. Anthropic, which analyses them, may keep a copy for up to 30 days, or longer if the law or its safety rules require it.",
             "Location and device details are stripped from photos before they leave your phone.",
             "Your diary lives only in this browser. No account, no ad tracking.",
           ].map((t) => (

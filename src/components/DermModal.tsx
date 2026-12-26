@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import partners from "@/lib/catalog/dermPartners.json";
+import { ZONE_LABELS } from "@/lib/findings";
 import { TRAIT_LABELS } from "@/lib/rulesEngine";
 import type { SavedResult } from "@/lib/storage";
 import { TRAIT_KEYS, type Region } from "@/lib/types";
@@ -19,11 +20,14 @@ export function visitSummary(result: SavedResult | null): string {
     "",
   ];
   if (result.plan.triage.reasons.length) {
-    lines.push("Reported symptoms:", ...result.plan.triage.reasons.map((r) => `- ${r}`), "");
+    lines.push("Reasons to be seen:", ...result.plan.triage.reasons.map((r) => `- ${r}`), "");
   }
   const t = result.vision?.visible_traits;
   if (t) {
     lines.push("Visible traits in photos:", ...TRAIT_KEYS.map((k) => `- ${TRAIT_LABELS[k]}: ${t[k]}`), "");
+  }
+  for (const z of result.vision?.zones ?? []) {
+    if (z.assessed && z.note) lines.push(`- ${ZONE_LABELS[z.zone]}: ${z.note}`);
   }
   lines.push(
     `Skin type (self-reported): ${result.intake.skinType}`,
@@ -84,8 +88,8 @@ export function DermModal({
 
         {urgent && (
           <p className="rounded-xl border border-warn/40 bg-warn-soft p-3 text-sm leading-relaxed">
-            <span className="font-semibold text-warn">Book this week.</span> A changing or uneven mole should
-            be examined in person, not over video.
+            <span className="font-semibold text-warn">Book this week.</span> This should be examined
+            in person, not over video.
           </p>
         )}
 

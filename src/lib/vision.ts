@@ -3,20 +3,25 @@
  * sanitising. Server-only in practice (imported by /api/analyze), but free of
  * Node-specific APIs so it can be unit-tested and reused in a Worker.
  */
+import { SIGNS } from "./findings";
 import {
   CLIMATES,
   CONCERNS,
   CONSIDERATIONS,
   LEVELS,
+  MEDICAL_SIGNS,
   RED_FLAGS,
   REGIONS,
   SKIN_TYPES,
   TRAIT_KEYS,
+  ZONES,
   type AnalyzeRequest,
   type Intake,
   type Level,
+  type MedicalFinding,
   type VisibleTraits,
   type VisionResult,
+  type ZoneReading,
 } from "./types";
 
 export const MAX_IMAGE_BYTES = 1_200_000; // per photo, after client-side resize
@@ -27,7 +32,7 @@ export const SYSTEM_PROMPT = `You are the image-assessment step of DermaTriage, 
 
 You will receive three facial photos (front, left profile, right profile) and a short intake. Work in this order:
 
-1. IMAGE QUALITY GATE. Decide whether the photos are usable for judging the skin surface. Mark unusable if: no face is visible, the face is too far away or cropped, the image is blurred, lighting is too dark or blown out, a beauty filter or heavy make-up is obscuring skin, or the three views are not all present. List each problem in plain words the user can act on (for example "Left profile is too dark; face a window"). If unusable, set every trait to "none", leave the summary as a one-line request to retake, and stop.
+1. IMAGE QUALITY GATE. Decide whether the photos are usable for judging the skin surface. Mark unusable if: no face is visible, the face is too far away or cropped, the image is blurred, lighting is too dark or blown out, a beauty filter or heavy make-up is obscuring skin, or the three views are not all present. List each problem in plain words the user can act on (for example "Left profile is too dark; face a window"). If unusable, set every trait to "none", return empty lists for zones and medical_findings, leave the summary as a one-line request to retake, and stop.
 
 2. VISIBLE COSMETIC TRAITS. Rate only what is visible on the skin surface, each as none, low, moderate or high:
    - oil_sheen: visible shine, especially forehead, nose and chin
@@ -37,16 +42,27 @@ You will receive three facial photos (front, left profile, right profile) and a 
    - visible_blemishes: visible spots or bumps
    Judge relative to the person's own surrounding skin tone. Redness and dark marks present differently on medium to deep skin tones (redness may look violet or brown); do not under-rate them. Do not let warm indoor lighting count as redness.
 
-3. ESCALATION FLAG. Set medical_escalation_flag to true only if the photos show something that should be seen in person by a dermatologist rather than managed with cosmetics, for example: deep, swollen or widespread inflamed lumps; a spreading or crusted rash; broken, weeping or bleeding skin; or a dark spot or mole that looks irregular in shape or colour. Give the reason in escalation_reason as a plain description of what is visible, without naming a condition. Otherwise set it to false and the reason to null.
+3. AREA BY AREA. Return one entry in "zones" for each of: ${ZONES.join(", ")}. Left and right are the person's own: the left profile photo shows the left cheek. Rate the same five traits for that area alone. Set assessed to false, with every trait "none", if the area is hidden by hair, glasses, a beard, cropping or poor light. In note, say in one short plain sentence what is visible and where in the area (for example "Shine on the centre, with a few small dark marks near the hairline"). The overall ratings in step 2 must be consistent with these.
 
-4. SUMMARY. One or two sentences beginning "Signs consistent with ...", describing visible cosmetic traits only.
+4. MEDICAL CHECK. Do this as a separate, careful pass over all three photos, whatever the cosmetic ratings are. Look for each of these visible warning signs, and return an entry in "medical_findings" for each one you see, with the areas and a certainty of "possible" or "clear":
+${MEDICAL_SIGNS.map((k) => `   - ${k}: ${SIGNS[k].prompt}`).join("\n")}
+   Signs can look different on medium to deep skin: inflamed or scaly areas may look violet, brown or grey instead of red. If you are torn between "possible" and leaving a sign out, report it as "possible". Do not report ordinary small spots, mild flushing, freckles or plain even moles. Return an empty list if there are none.
+
+5. ESCALATION FLAG. Set medical_escalation_flag to true only for something a dermatologist should see that no sign above covers. Describe what is visible in escalation_reason without naming a condition. Otherwise set it to false and the reason to null.
+
+6. SUMMARY. One or two sentences beginning "Signs consistent with ...", describing visible cosmetic traits only.
 
 HARD RULES
 - Never name or suggest a medical condition or diagnosis (no "acne", "eczema", "rosacea", "melasma", "dermatitis", "psoriasis", "infection", "cancer", or similar). Describe what is visible instead.
 - Never recommend products, ingredients or treatments. A separate rules engine does that.
 - Never comment on identity, age, gender, ethnicity, attractiveness, or anything other than the skin surface.
-- If you are unsure about a trait, choose the lower rating.
+- If you are unsure about a cosmetic trait, choose the lower rating.
 - Reply only with the requested JSON object.`;
+
+const traitProperties = Object.fromEntries(
+  TRAIT_KEYS.map((k) => [k, { type: "string", enum: [...LEVELS] }]),
+);
+const zoneEnum = { type: "string", enum: [...ZONES] };
 
 /** JSON schema passed as output_config.format, so the reply always matches the contract. */
 export const OUTPUT_SCHEMA = {
@@ -55,6 +71,8 @@ export const OUTPUT_SCHEMA = {
   required: [
     "image_quality",
     "visible_traits",
+    "zones",
+    "medical_findings",
     "medical_escalation_flag",
     "escalation_reason",
     "observational_summary",
@@ -73,9 +91,34 @@ export const OUTPUT_SCHEMA = {
       type: "object",
       additionalProperties: false,
       required: [...TRAIT_KEYS],
-      properties: Object.fromEntries(
-        TRAIT_KEYS.map((k) => [k, { type: "string", enum: [...LEVELS] }]),
-      ),
+      properties: traitProperties,
+    },
+    zones: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["zone", "assessed", ...TRAIT_KEYS, "note"],
+        properties: {
+          zone: zoneEnum,
+          assessed: { type: "boolean" },
+          ...traitProperties,
+          note: { type: "string" },
+        },
+      },
+    },
+    medical_findings: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["sign", "zones", "certainty"],
+        properties: {
+          sign: { type: "string", enum: [...MEDICAL_SIGNS] },
+          zones: { type: "array", items: zoneEnum },
+          certainty: { type: "string", enum: ["possible", "clear"] },
+        },
+      },
     },
     medical_escalation_flag: { type: "boolean" },
     escalation_reason: { anyOf: [{ type: "string" }, { type: "null" }] },
@@ -221,7 +264,7 @@ export function parseAnalyzeRequest(raw: unknown): {
  * built from the trait ratings.
  */
 const DIAGNOSTIC =
-  /\b(acne|eczema|rosacea|melasma|dermatitis|psoriasis|vitiligo|melanoma|carcinoma|cancer|infection|infected|fungal|tinea|ringworm|impetigo|lupus|hives|urticaria|keratosis|folliculitis|cellulitis|shingles|herpes|diagnos\w*|you have|suffer\w*|disease|disorder|syndrome)\b/i;
+  /\b(acne|eczema|rosacea|melasma|dermatitis|psoriasis|vitiligo|melanoma|carcinoma|cancer|infection|infected|fungal|tinea|ringworm|impetigo|lupus|hives|urticaria|keratosis|folliculitis|cellulitis|shingles|herpes|diagnos\w*|you have|suffer\w*|cysts?|cystic|warts?|scabies|abscess|sarcoidosis|tumou?r|malignan\w*|disease|disorder|syndrome)\b/i;
 
 export const containsDiagnosis = (text: string): boolean => DIAGNOSTIC.test(text);
 
@@ -250,6 +293,44 @@ const normaliseLevel = (v: unknown): Level => {
   if (s === "severe" || s === "marked") return "high";
   return (LEVELS as readonly string[]).includes(s) ? (s as Level) : "none";
 };
+
+const readTraits = (t: Record<string, unknown>) =>
+  Object.fromEntries(TRAIT_KEYS.map((k) => [k, normaliseLevel(t[k])])) as VisibleTraits;
+
+const records = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object") : [];
+
+function readZones(v: unknown): ZoneReading[] {
+  const seen = new Map<string, ZoneReading>();
+  for (const z of records(v)) {
+    if (!ZONES.includes(z.zone as never) || seen.has(z.zone as string)) continue;
+    const assessed = z.assessed === true;
+    const note = typeof z.note === "string" ? z.note.trim().slice(0, 200) : "";
+    seen.set(z.zone as string, {
+      zone: z.zone as ZoneReading["zone"],
+      assessed,
+      traits: readTraits(assessed ? z : {}),
+      note: containsDiagnosis(note) ? "" : note,
+    });
+  }
+  return ZONES.flatMap((k) => seen.get(k) ?? []);
+}
+
+function readFindings(v: unknown): MedicalFinding[] {
+  const seen = new Map<string, MedicalFinding>();
+  for (const f of records(v)) {
+    if (!MEDICAL_SIGNS.includes(f.sign as never)) continue;
+    const zones = ZONES.filter((z) => Array.isArray(f.zones) && f.zones.includes(z));
+    const certainty = f.certainty === "clear" ? "clear" : "possible";
+    const old = seen.get(f.sign as string);
+    seen.set(f.sign as string, {
+      sign: f.sign as MedicalFinding["sign"],
+      zones: ZONES.filter((z) => zones.includes(z) || old?.zones.includes(z)),
+      certainty: certainty === "clear" || old?.certainty === "clear" ? "clear" : "possible",
+    });
+  }
+  return MEDICAL_SIGNS.flatMap((k) => seen.get(k) ?? []);
+}
 
 const GENERIC_ESCALATION =
   "The photos show something a dermatologist should look at in person.";
@@ -283,7 +364,7 @@ export function sanitizeVision(raw: unknown): VisionResult {
   }
 
   const t = (r.visible_traits ?? {}) as Record<string, unknown>;
-  const traits = Object.fromEntries(TRAIT_KEYS.map((k) => [k, normaliseLevel(t[k])])) as VisibleTraits;
+  const traits = readTraits(t);
 
   const flag = r.medical_escalation_flag === true;
   let reason: string | null = null;
@@ -302,5 +383,7 @@ export function sanitizeVision(raw: unknown): VisionResult {
     medical_escalation_flag: flag,
     escalation_reason: reason,
     observational_summary: summary,
+    zones: readZones(r.zones),
+    medical_findings: readFindings(r.medical_findings),
   };
 }

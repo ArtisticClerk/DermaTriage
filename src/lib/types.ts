@@ -17,13 +17,51 @@ export const TRAIT_KEYS = [
 export type TraitKey = (typeof TRAIT_KEYS)[number];
 export type VisibleTraits = Record<TraitKey, Level>;
 
-/** JSON contract returned by the vision step (brief, section 6). */
+/** Face areas. Left and right are the person's own. */
+export const ZONES = ["forehead", "eye_area", "nose", "left_cheek", "right_cheek", "mouth_chin"] as const;
+export type Zone = (typeof ZONES)[number];
+
+export interface ZoneReading {
+  zone: Zone;
+  /** False when the area was hidden, cropped or too dark. */
+  assessed: boolean;
+  traits: VisibleTraits;
+  note: string;
+}
+
+/** Visible warning signs the medical check looks for. Descriptions, not conditions. */
+export const MEDICAL_SIGNS = [
+  "irregular_dark_spot",
+  "non_healing_sore",
+  "spreading_swelling",
+  "blister_cluster",
+  "crusted_or_weeping",
+  "deep_lumps",
+  "widespread_inflamed_spots",
+  "scaly_red_patches",
+  "ring_shaped_patch",
+  "raised_welts",
+  "lasting_central_redness",
+  "patchy_colour_change",
+] as const;
+export type MedicalSign = (typeof MEDICAL_SIGNS)[number];
+
+export interface MedicalFinding {
+  sign: MedicalSign;
+  zones: Zone[];
+  certainty: "possible" | "clear";
+}
+
+/** JSON contract returned by the vision step (brief, section 6, plus areas and medical signs). */
 export interface VisionResult {
   image_quality: { usable: boolean; issues: string[] };
   visible_traits: VisibleTraits | null;
   medical_escalation_flag: boolean;
   escalation_reason: string | null;
   observational_summary: string;
+  /** Missing on results saved before these were added. */
+  zones?: ZoneReading[];
+  medical_findings?: MedicalFinding[];
 }
 
 export const SKIN_TYPES = ["oily", "dry", "combination", "normal", "unsure"] as const;
@@ -108,6 +146,8 @@ export interface ActiveRec {
   /** How to introduce it. */
   howTo: string;
   slot: "am" | "pm";
+  /** Areas to focus on, when the photos show the concern in some areas only. */
+  where?: string;
   /** Supportive ingredients are barrier helpers, not treatment actives. */
   supportive: boolean;
 }

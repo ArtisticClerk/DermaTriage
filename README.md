@@ -29,7 +29,7 @@ Browser (React, Tailwind)                    Server (Next.js route handler)
 ┌──────────────────────────────┐             ┌────────────────────────────────────┐
 │ 1 Safety check + 4 questions │             │ POST /api/analyze                  │
 │ 2 Three photos               │  JSON over  │  validate consent, intake, images  │
-│   resized to 1024px, EXIF    │ ──────────▶ │  Claude Messages API (vision)      │
+│   resized to 1400px, EXIF    │ ──────────▶ │  Claude Messages API (vision)      │
 │   stripped, consent ticked   │   HTTPS     │  sanitise to strict JSON contract  │
 │ 3 Routine, clash checker,    │ ◀────────── │  rulesEngine.buildPlan(...)        │
 │   product cards, diary       │             │  ANTHROPIC_API_KEY stays here      │
@@ -51,6 +51,8 @@ Browser (React, Tailwind)                    Server (Next.js route handler)
 ### The model observes; the rules decide
 
 Claude is asked only to gate photo quality and rate five visible traits (`none`, `low`, `moderate`, `high`; `mild` is accepted as `low`). Its reply is constrained to a JSON schema (structured outputs), so it is always structured. Every ingredient, routine step and product comes from `rulesEngine.ts`, so the same input always gives the same plan and each recommendation traces to a rule.
+
+The photo step runs in two stages. The medical check looks for 12 visible warning signs, and `src/lib/findings.ts` decides whether each one means see a doctor this week, see a doctor and pause products, or just mention it. The cosmetic stage then rates six areas of the face.
 
 ### Regulatory guardrails (SaMD avoidance)
 

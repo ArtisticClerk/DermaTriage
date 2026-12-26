@@ -7,8 +7,9 @@ import type { SavedResult } from "@/lib/storage";
 import { TRAIT_KEYS, type Region, type RoutineStep, type VisibleTraits } from "@/lib/types";
 import type { Tab } from "./App";
 import { ClashChecker } from "./ClashChecker";
+import { FaceMap } from "./FaceMap";
 import { RegionSelect } from "./Home";
-import { ArrowIcon, Button, Card, MoonIcon, SectionTitle, SunIcon, WarnNote, cx } from "./ui";
+import { ArrowIcon, Button, Card, CheckIcon, MoonIcon, SectionTitle, SunIcon, WarnNote, cx } from "./ui";
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -44,6 +45,23 @@ export function Results({
 
   const { plan, vision } = result;
   const { triage } = plan;
+  const zones = vision?.zones ?? [];
+  const photoCard = vision?.visible_traits && (
+    <Card>
+      <SectionTitle hint={triage.escalate ? "From your photos" : "Stage 2"}>Your face, area by area</SectionTitle>
+      {!triage.escalate && (
+        <p className="mb-4 text-[15px] leading-relaxed text-ink">{vision.observational_summary}</p>
+      )}
+      {zones.length > 0 && (
+        <>
+          <p className="mb-2 text-sm text-ink-soft">Tap an area to see what the photos show there.</p>
+          <FaceMap key={result.date} zones={zones} findings={vision.medical_findings ?? []} />
+          <p className="mt-5 mb-3 text-sm font-semibold text-ink">Whole face</p>
+        </>
+      )}
+      <TraitMeter traits={vision.visible_traits} />
+    </Card>
+  );
 
   return (
     <div className="space-y-5">
@@ -69,8 +87,8 @@ export function Results({
             <p className="text-[15px] font-semibold text-warn">Product suggestions are paused</p>
             <p className="mt-1.5 text-sm leading-relaxed text-ink">
               {triage.urgent
-                ? "A mole that is changing or uneven should be checked by a doctor promptly. Please book an appointment this week."
-                : "What you described is best assessed in person. A dermatologist can tell you what is going on and treat it properly."}
+                ? "This should be checked by a doctor promptly. Please book an appointment this week."
+                : "This is best assessed in person. A dermatologist can tell you what is going on and treat it properly. It may turn out to be minor."}
             </p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink">
               {triage.reasons.map((r) => (
@@ -81,6 +99,7 @@ export function Results({
               Find a dermatologist
             </Button>
           </div>
+          {photoCard}
           <Card>
             <SectionTitle>Until you are seen</SectionTitle>
             <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-ink">
@@ -93,17 +112,22 @@ export function Results({
         </>
       ) : (
         <>
-          {vision?.visible_traits && (
-            <Card>
-              <SectionTitle hint="From your photos">What we can see</SectionTitle>
-              <p className="mb-4 text-[15px] leading-relaxed text-ink">{vision.observational_summary}</p>
-              <TraitMeter traits={vision.visible_traits} />
+          {(vision?.medical_findings || triage.softNotes.length > 0) && (
+            <Card className="space-y-3">
+              <SectionTitle hint="Stage 1">Medical check</SectionTitle>
+              {triage.softNotes.length > 0 ? (
+                triage.softNotes.map((n) => <WarnNote key={n}>{n}</WarnNote>)
+              ) : (
+                <p className="flex gap-2.5 text-sm leading-relaxed text-ink">
+                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-sage" />
+                  We did not spot warning signs in your photos. Photos can miss things, so see a doctor about
+                  anything painful, spreading, changing or not healing.
+                </p>
+              )}
             </Card>
           )}
 
-          {triage.softNotes.map((n) => (
-            <WarnNote key={n}>{n}</WarnNote>
-          ))}
+          {photoCard}
 
           {plan.focus.length > 0 && (
             <Card>
@@ -136,6 +160,9 @@ export function Results({
                     </div>
                     <p className="text-[13px] text-ink-soft">{a.strength}</p>
                     <p className="mt-1 text-sm leading-relaxed text-ink">{a.why}</p>
+                    {a.where && (
+                      <p className="mt-1 text-[13px] text-ink-soft">Focus on your {a.where}. Keep it away from your eyes.</p>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -56,7 +56,7 @@ export function App() {
         traits,
         index: traits ? concernIndex(traits) : null,
         summary: result.plan.triage.escalate
-          ? "Red-flag symptoms reported. Advised to see a dermatologist."
+          ? "Advised to see a dermatologist. Product suggestions paused."
           : (result.vision?.observational_summary ?? "Check-in from answers only."),
         escalated: result.plan.triage.escalate,
         note: "",

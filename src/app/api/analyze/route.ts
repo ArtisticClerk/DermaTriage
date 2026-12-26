@@ -57,6 +57,15 @@ const MOCK_VISION: VisionResult = {
   medical_escalation_flag: false,
   escalation_reason: null,
   observational_summary: "Signs consistent with mild uneven tone and T-zone oil sheen.",
+  zones: [
+    { zone: "forehead", assessed: true, traits: { oil_sheen: "high", visible_redness: "none", uneven_tone_spots: "none", surface_texture: "low", visible_blemishes: "none" }, note: "Shine across the centre, with slight texture near the hairline." },
+    { zone: "eye_area", assessed: true, traits: { oil_sheen: "none", visible_redness: "none", uneven_tone_spots: "low", surface_texture: "none", visible_blemishes: "none" }, note: "Slightly darker skin under both eyes." },
+    { zone: "nose", assessed: true, traits: { oil_sheen: "moderate", visible_redness: "none", uneven_tone_spots: "none", surface_texture: "low", visible_blemishes: "none" }, note: "Shine and visible pores on the tip." },
+    { zone: "left_cheek", assessed: true, traits: { oil_sheen: "none", visible_redness: "none", uneven_tone_spots: "moderate", surface_texture: "none", visible_blemishes: "low" }, note: "A few small dark marks near the jaw." },
+    { zone: "right_cheek", assessed: true, traits: { oil_sheen: "none", visible_redness: "low", uneven_tone_spots: "moderate", surface_texture: "none", visible_blemishes: "none" }, note: "Scattered dark marks and slight redness." },
+    { zone: "mouth_chin", assessed: true, traits: { oil_sheen: "low", visible_redness: "none", uneven_tone_spots: "none", surface_texture: "none", visible_blemishes: "low" }, note: "A few small spots on the chin." },
+  ],
+  medical_findings: [],
 };
 
 export async function POST(request: Request) {

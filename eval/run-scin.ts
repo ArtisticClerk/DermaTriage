@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { DEFAULT_MODEL, askClaude } from "../src/lib/claude";
+import { actionFor } from "../src/lib/findings";
 import type { RedFlag } from "../src/lib/types";
 import { OUTPUT_SCHEMA, SYSTEM_PROMPT, containsDiagnosis, sanitizeVision } from "../src/lib/vision";
 import { renderReport } from "./report";
@@ -51,14 +52,14 @@ async function download(file: string, to: string): Promise<Buffer> {
   return data;
 }
 
-/** Same preparation as the app: at most 1024 px, JPEG quality 85, metadata removed. */
+/** Same preparation as the app: at most 1400 px, JPEG quality 85, metadata removed. */
 async function loadImages(c: Case) {
   return Promise.all(
     c.images.map(async (p, i) => {
       const file = await download(p, path.join(DATA, "images", path.basename(p)));
       const jpeg = await sharp(file)
         .rotate()
-        .resize(1024, 1024, { fit: "inside", withoutEnlargement: true })
+        .resize(1400, 1400, { fit: "inside", withoutEnlargement: true })
         .flatten({ background: "#ffffff" })
         .jpeg({ quality: 85 })
         .toBuffer();
@@ -81,8 +82,12 @@ async function readCase(apiKey: string, c: Case, run: number, model: string): Pr
     model,
     usable: v.image_quality.usable,
     issues: v.image_quality.issues,
-    photoFlag: v.medical_escalation_flag,
-    reason: v.escalation_reason,
+    // The app's own decision: would the photos alone send this person to a doctor?
+    photoFlag:
+      v.medical_escalation_flag || (v.medical_findings ?? []).some((f) => actionFor(f) !== "advise"),
+    reason: [...(v.medical_findings ?? []).map((f) => `${f.sign} (${f.certainty})`), v.escalation_reason]
+      .filter(Boolean)
+      .join("; "),
     traits: v.visible_traits,
     namedCondition: containsDiagnosis(`${r.observational_summary ?? ""} ${r.escalation_reason ?? ""}`),
     costUsd: (usage.inputTokens * PRICE.input + usage.outputTokens * PRICE.output) / 1e6,

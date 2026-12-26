@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description:
     "Brand-neutral cosmetic skin observations, an evidence-backed routine, ingredient clash checks and progress tracking. Not a medical diagnosis.",
   applicationName: "DermaTriage",
+  // Keep the site out of search results while it is being tested. Remove at launch.
+  robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "DermaTriage", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],

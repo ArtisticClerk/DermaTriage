@@ -15,6 +15,7 @@ import indiaCatalog from "./catalog/india.json";
 import kbeautyCatalog from "./catalog/kbeauty.json";
 import gccCatalog from "./catalog/gcc.json";
 import { checkClashes } from "./clashes";
+import { actionFor, findingText, whereText, zonesFor } from "./findings";
 import {
   LEVELS,
   type ActiveRec,
@@ -32,6 +33,7 @@ import {
   type TraitKey,
   type Triage,
   type VisibleTraits,
+  type VisionResult,
 } from "./types";
 
 // ---------------------------------------------------------------- labels --
@@ -80,10 +82,15 @@ export function concernIndex(traits: VisibleTraits): number {
 
 // ---------------------------------------------------------------- triage --
 
+type PhotoFindings = Pick<
+  VisionResult,
+  "medical_escalation_flag" | "escalation_reason" | "zones" | "medical_findings"
+>;
+
 export function triage(
   intake: Intake,
   traits: VisibleTraits | null,
-  vision?: { medical_escalation_flag: boolean; escalation_reason: string | null },
+  vision?: PhotoFindings,
 ): Triage {
   const reasons = intake.redFlags.map((f) => RED_FLAG_LABELS[f]);
   if (vision?.medical_escalation_flag) {
@@ -93,6 +100,18 @@ export function triage(
     );
   }
   const softNotes: string[] = [];
+  let urgent = intake.redFlags.includes("changing_mole");
+  for (const f of vision?.medical_findings ?? []) {
+    const action = actionFor(f);
+    if (action === "advise") {
+      softNotes.push(
+        `Worth asking a dermatologist about: ${findingText(f).toLowerCase()}. Go sooner if it is new, changing, sore or itchy.`,
+      );
+    } else {
+      reasons.push(findingText(f));
+      if (action === "prompt") urgent = true;
+    }
+  }
   if (traits) {
     if (traits.visible_redness === "high") {
       softNotes.push(
@@ -112,7 +131,7 @@ export function triage(
   }
   return {
     escalate: reasons.length > 0,
-    urgent: intake.redFlags.includes("changing_mole"),
+    urgent,
     reasons,
     softNotes,
   };
@@ -543,7 +562,7 @@ export function buildPlan(
   intake: Intake,
   traits: VisibleTraits | null,
   region: Region,
-  vision?: { medical_escalation_flag: boolean; escalation_reason: string | null },
+  vision?: PhotoFindings,
 ): Plan {
   const t = triage(intake, traits, vision);
   const focus = scoreConcerns(intake, traits);
@@ -566,6 +585,15 @@ export function buildPlan(
   }
 
   const { actives, cautions } = selectActives(intake, focus);
+  const zones = vision?.zones ?? [];
+  for (const a of actives) {
+    // Spot-use tips only for actives that suit part of the face.
+    if (!["salicylic_acid", "azelaic_acid", "alpha_arbutin"].includes(a.id)) continue;
+    const areas = [
+      ...new Set(focus.filter((f) => CANDIDATES[f.concern].includes(a.id)).flatMap((f) => zonesFor(f.concern, zones))),
+    ];
+    if (areas.length && areas.length < 5) a.where = whereText(areas);
+  }
   const routine = buildRoutine(intake, focus, actives);
   const clashNotes = checkClashes(actives.map((a) => a.id)).filter((c) => c.severity !== "fine");
   const keys = [...routine.am, ...routine.pm]
