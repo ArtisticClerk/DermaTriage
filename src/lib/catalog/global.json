@@ -1,0 +1,9 @@
+{
+  "region": "global",
+  "label": "Global",
+  "retailer": "Sephora",
+  "searchUrl": "https://www.sephora.com/search?keyword={q}",
+  "affiliateParam": "",
+  "notes": {},
+  "queryOverrides": {}
+}

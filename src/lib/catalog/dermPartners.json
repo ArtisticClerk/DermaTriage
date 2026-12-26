@@ -1,0 +1,7 @@
+{
+  "_comment": "Teledermatology partner links per region. Leave partners empty until a partnership exists; the app then falls back to a local map search.",
+  "global": { "partners": [] },
+  "india": { "partners": [] },
+  "kbeauty": { "partners": [] },
+  "gcc": { "partners": [] }
+}

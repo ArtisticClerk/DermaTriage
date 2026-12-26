@@ -1,0 +1,13 @@
+{
+  "region": "gcc",
+  "label": "GCC",
+  "retailer": "Nahdi Pharmacy",
+  "searchUrl": "https://www.nahdionline.com/en/search?query={q}",
+  "affiliateParam": "",
+  "notes": {
+    "sunscreen_fluid": "UV levels in the Gulf are very high for most of the year; reapply every two hours outdoors.",
+    "sunscreen_cream": "UV levels in the Gulf are very high for most of the year; reapply every two hours outdoors.",
+    "moisturiser_cream": "Air conditioning dries skin; keep a richer cream for indoor days even in summer."
+  },
+  "queryOverrides": {}
+}

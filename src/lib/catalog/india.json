@@ -1,0 +1,16 @@
+{
+  "region": "india",
+  "label": "India",
+  "retailer": "Tata 1mg",
+  "searchUrl": "https://www.1mg.com/search/all?name={q}",
+  "affiliateParam": "",
+  "notes": {
+    "sunscreen_fluid": "Look for PA++++ alongside SPF 50; reapply when outdoors through the day.",
+    "sunscreen_cream": "Look for PA++++ alongside SPF 50; reapply when outdoors through the day.",
+    "alpha_arbutin": "Avoid unlabelled fairness creams; some contain steroids or mercury."
+  },
+  "queryOverrides": {
+    "retinoid": "retinol serum 0.3%",
+    "sunscreen_fluid": "sunscreen SPF 50 PA++++ gel"
+  }
+}

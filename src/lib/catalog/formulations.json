@@ -1,0 +1,101 @@
+{
+  "_comment": "Brand-neutral formulation specs. Each entry describes what to look for on a label, never a specific brand. Regional files map these to a retailer search.",
+  "items": {
+    "cleanser_gentle": {
+      "title": "Gentle non-foaming cleanser",
+      "lookFor": "Cream or milk texture, fragrance-free, pH around 5 to 6, glycerin or ceramides.",
+      "skip": "Sulfate-heavy foaming washes and scrubbing beads.",
+      "query": "gentle hydrating cleanser fragrance free"
+    },
+    "cleanser_gel": {
+      "title": "Low-foam gel cleanser",
+      "lookFor": "Gel texture, fragrance-free, mild surfactants; leaves skin clean but not tight.",
+      "skip": "Anything that leaves a squeaky feel.",
+      "query": "gel cleanser oily skin fragrance free"
+    },
+    "moisturiser_gel": {
+      "title": "Lightweight gel-cream moisturiser",
+      "lookFor": "Oil-free or non-comedogenic, glycerin or hyaluronic acid, fast-absorbing.",
+      "skip": "Heavy butters and added fragrance.",
+      "query": "oil free gel moisturizer non comedogenic"
+    },
+    "moisturiser_lotion": {
+      "title": "Mid-weight lotion moisturiser",
+      "lookFor": "Ceramides, glycerin, niacinamide optional; fragrance-free.",
+      "skip": "Added fragrance and essential oils.",
+      "query": "ceramide moisturizing lotion fragrance free"
+    },
+    "moisturiser_cream": {
+      "title": "Barrier-repair cream",
+      "lookFor": "Ceramides, cholesterol, fatty acids, glycerin or squalane; richer texture.",
+      "skip": "Added fragrance and drying alcohols high on the list.",
+      "query": "ceramide barrier repair cream fragrance free"
+    },
+    "sunscreen_fluid": {
+      "title": "Broad-spectrum fluid sunscreen, SPF 50",
+      "lookFor": "SPF 50, broad spectrum (UVA rating such as PA++++ or the UVA circle), lightweight or matte finish.",
+      "skip": "SPF below 30.",
+      "query": "SPF 50 broad spectrum lightweight sunscreen face"
+    },
+    "sunscreen_cream": {
+      "title": "Broad-spectrum moisturising sunscreen, SPF 50",
+      "lookFor": "SPF 50, broad spectrum, hydrating base; a tinted version helps avoid a pale cast on medium to deep skin tones.",
+      "skip": "SPF below 30.",
+      "query": "SPF 50 moisturizing sunscreen face tinted"
+    },
+    "niacinamide": {
+      "title": "Niacinamide serum, 4 to 5%",
+      "lookFor": "Niacinamide at 4 to 5%. Higher strengths are not better for most skin.",
+      "skip": "10%+ formulas if your skin flushes easily.",
+      "query": "niacinamide 5% serum"
+    },
+    "azelaic_acid": {
+      "title": "Azelaic acid, 10%",
+      "lookFor": "Azelaic acid 10% in a cream or gel base.",
+      "skip": "Formulas that add other acids.",
+      "query": "azelaic acid 10%"
+    },
+    "salicylic_acid": {
+      "title": "Salicylic acid (BHA) leave-on, 0.5 to 2%",
+      "lookFor": "Salicylic acid 0.5 to 2% liquid or gel, fragrance-free.",
+      "skip": "Formulas with denatured alcohol high on the list.",
+      "query": "salicylic acid 2% BHA exfoliant"
+    },
+    "retinoid": {
+      "title": "Beginner retinoid",
+      "lookFor": "Retinol 0.2 to 0.3% or retinal 0.05% to start; adapalene 0.1% where sold without prescription.",
+      "skip": "Starting at 1% retinol.",
+      "query": "retinol 0.3% serum"
+    },
+    "vitamin_c": {
+      "title": "Vitamin C serum, 10 to 15%",
+      "lookFor": "L-ascorbic acid 10 to 15% in opaque, airtight packaging; or a gentler derivative.",
+      "skip": "Serums that have turned dark orange or brown.",
+      "query": "vitamin C serum 15% L-ascorbic acid"
+    },
+    "aha": {
+      "title": "Gentle AHA, lactic or mandelic acid 5 to 10%",
+      "lookFor": "Lactic or mandelic acid 5 to 10%. These are gentler than glycolic acid.",
+      "skip": "Peels above 10% for home use.",
+      "query": "lactic acid 5% serum"
+    },
+    "alpha_arbutin": {
+      "title": "Alpha arbutin serum, 2%",
+      "lookFor": "Alpha arbutin 2%, often paired with hyaluronic acid.",
+      "skip": "Unlabelled 'whitening' creams.",
+      "query": "alpha arbutin 2% serum"
+    },
+    "hyaluronic_acid": {
+      "title": "Hydrating serum",
+      "lookFor": "Hyaluronic acid or glycerin; apply to damp skin and seal with moisturiser.",
+      "skip": "Added fragrance.",
+      "query": "hyaluronic acid serum fragrance free"
+    },
+    "centella": {
+      "title": "Centella soothing serum or cream",
+      "lookFor": "Centella asiatica extract, madecassoside or panthenol; fragrance-free.",
+      "skip": "Essential oils.",
+      "query": "centella soothing serum"
+    }
+  }
+}

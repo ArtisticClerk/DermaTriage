@@ -1,0 +1,17 @@
+{
+  "region": "kbeauty",
+  "label": "K-Beauty",
+  "retailer": "Olive Young Global",
+  "searchUrl": "https://global.oliveyoung.com/display/search?query={q}",
+  "affiliateParam": "",
+  "notes": {
+    "sunscreen_fluid": "Korean labels show UVA protection as PA rating; choose PA++++.",
+    "sunscreen_cream": "Korean labels show UVA protection as PA rating; choose PA++++.",
+    "centella": "Often labelled 'cica'."
+  },
+  "queryOverrides": {
+    "centella": "cica serum",
+    "moisturiser_gel": "gel cream moisturizer",
+    "sunscreen_fluid": "sun fluid SPF50+ PA++++"
+  }
+}
